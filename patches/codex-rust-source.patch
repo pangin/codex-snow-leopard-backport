@@ -1,0 +1,219 @@
+diff --git a/codex-rs/Cargo.lock b/codex-rs/Cargo.lock
+index f9f5860861..4b58f117c6 100644
+--- a/codex-rs/Cargo.lock
++++ b/codex-rs/Cargo.lock
+@@ -767,9 +767,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "env-flags"
+-version = "0.1.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "dbfd0e7fc632dec5e6c9396a27bc9f9975b4e039720e1fd3e34021d3ce28c415"
++version = "0.1.0"
+ 
+ [[package]]
+ name = "equivalent"
+@@ -784,7 +782,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "976dd42dc7e85965fe702eb8164f21f450704bdde31faefd6471dba214cb594e"
+ dependencies = [
+  "libc",
+- "windows-sys 0.59.0",
++ "windows-sys 0.52.0",
+ ]
+ 
+ [[package]]
+@@ -1479,9 +1477,9 @@ checksum = "cd945864f07fe9f5371a27ad7b52a172b4b499999f1d97574c9fa68373937e12"
+ 
+ [[package]]
+ name = "litemap"
+-version = "0.7.5"
++version = "0.7.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "23fb14cb19457329c82206317a5663005a4d404783dc74f4252769b0d5f42856"
++checksum = "4ee93343901ab17bd981295f2cf0026d4ad018c7c31ba84549a4ddbb47a45104"
+ 
+ [[package]]
+ name = "lock_api"
+@@ -1568,9 +1566,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "native-tls"
+-version = "0.2.14"
++version = "0.2.13"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "87de3442987e9dbec73158d5c715e7ad9072fda936bb03d19d7fa10e00520f0e"
++checksum = "0dab59f8e050d5df8e4dd87d9206fb6f65a483e20ac9fda365ade4fab353196c"
+ dependencies = [
+  "libc",
+  "log",
+@@ -2116,7 +2114,7 @@ dependencies = [
+  "errno",
+  "libc",
+  "linux-raw-sys 0.4.15",
+- "windows-sys 0.59.0",
++ "windows-sys 0.52.0",
+ ]
+ 
+ [[package]]
+@@ -2129,7 +2127,7 @@ dependencies = [
+  "errno",
+  "libc",
+  "linux-raw-sys 0.9.4",
+- "windows-sys 0.59.0",
++ "windows-sys 0.52.0",
+ ]
+ 
+ [[package]]
+@@ -2210,8 +2208,6 @@ dependencies = [
+ [[package]]
+ name = "security-framework"
+ version = "2.11.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "897b2245f0b511c87893af39b033e5ca9cce68824c4d7e7630b5a1d339658d02"
+ dependencies = [
+  "bitflags",
+  "core-foundation",
+@@ -2480,7 +2476,7 @@ dependencies = [
+  "getrandom 0.3.2",
+  "once_cell",
+  "rustix 1.0.5",
+- "windows-sys 0.59.0",
++ "windows-sys 0.52.0",
+ ]
+ 
+ [[package]]
+@@ -3427,9 +3423,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "zerofrom"
+-version = "0.1.6"
++version = "0.1.5"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "50cc42e0333e05660c3587f3bf9d0478688e15d870fab3346451ce7f8c9fbea5"
++checksum = "cff3ee08c995dee1859d998dea82f7374f2826091dd9cd47def953cae446cd2e"
+ dependencies = [
+  "zerofrom-derive",
+ ]
+diff --git a/codex-rs/Cargo.toml b/codex-rs/Cargo.toml
+index f3f66eb2d7..57a3a64b88 100644
+--- a/codex-rs/Cargo.toml
++++ b/codex-rs/Cargo.toml
+@@ -10,3 +10,7 @@ members = [
+     "repl",
+     "tui",
+ ]
++
++[patch.crates-io]
++env-flags = { path = "../patches/env-flags" }
++security-framework = { path = "../patches/security-framework" }
+\ No newline at end of file
+diff --git a/codex-rs/core/Cargo.toml b/codex-rs/core/Cargo.toml
+index 778362d275..496a3da500 100644
+--- a/codex-rs/core/Cargo.toml
++++ b/codex-rs/core/Cargo.toml
+@@ -15,7 +15,7 @@ bytes = "1.10.1"
+ clap = { version = "4", features = ["derive", "wrap_help"], optional = true }
+ codex-apply-patch = { path = "../apply-patch" }
+ dirs = "6"
+-env-flags = "0.1.1"
++env-flags = "0.1.0"
+ eventsource-stream = "0.2.3"
+ expanduser = "1.2.2"
+ fs-err = "3.1.0"
+diff --git a/codex-rs/core/src/client.rs b/codex-rs/core/src/client.rs
+index 57f593a884..ec24a131a0 100644
+--- a/codex-rs/core/src/client.rs
++++ b/codex-rs/core/src/client.rs
+@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
+ use std::io::BufRead;
+ use std::path::Path;
+ use std::pin::Pin;
+-use std::sync::LazyLock;
++use std::sync::OnceLock;
+ use std::task::Context;
+ use std::task::Poll;
+ use std::time::Duration;
+@@ -96,7 +96,10 @@ enum JsonSchema {
+ }
+ 
+ /// Tool usage specification
+-static TOOLS: LazyLock<Vec<Tool>> = LazyLock::new(|| {
++static TOOLS: OnceLock<Vec<Tool>> = OnceLock::new();
++
++fn tools() -> &'static Vec<Tool> {
++    TOOLS.get_or_init(|| {
+     let mut properties = BTreeMap::new();
+     properties.insert(
+         "command".to_string(),
+@@ -118,7 +121,8 @@ static TOOLS: LazyLock<Vec<Tool>> = LazyLock::new(|| {
+             additional_properties: false,
+         },
+     }]
+-});
++    })
++}
+ 
+ #[derive(Clone)]
+ pub struct ModelClient {
+@@ -144,7 +148,7 @@ impl ModelClient {
+             model: &self.model,
+             instructions: prompt.instructions.as_ref(),
+             input: &prompt.input,
+-            tools: &TOOLS,
++            tools: tools(),
+             tool_choice: "auto",
+             parallel_tool_calls: false,
+             reasoning: Some(Reasoning {
+diff --git a/codex-rs/core/src/models.rs b/codex-rs/core/src/models.rs
+index 551ac31815..0e22212ba3 100644
+--- a/codex-rs/core/src/models.rs
++++ b/codex-rs/core/src/models.rs
+@@ -91,7 +91,7 @@ impl From<Vec<InputItem>> for ResponseInputItem {
+     }
+ }
+ 
+-#[expect(dead_code)]
++#[allow(dead_code)]
+ #[derive(Deserialize, Debug, Clone)]
+ pub struct FunctionCallOutputPayload {
+     pub content: String,
+diff --git a/codex-rs/tui/src/lib.rs b/codex-rs/tui/src/lib.rs
+index 598d3eaf1b..015966d196 100644
+--- a/codex-rs/tui/src/lib.rs
++++ b/codex-rs/tui/src/lib.rs
+@@ -70,10 +70,7 @@ pub fn run_main(cli: Cli) -> std::io::Result<()> {
+     Ok(())
+ }
+ 
+-#[expect(
+-    clippy::print_stderr,
+-    reason = "Resort to stderr in exceptional situations."
+-)]
++#[allow(clippy::print_stderr)]
+ fn try_run_ratatui_app(
+     cli: Cli,
+     show_git_warning: bool,
+@@ -137,10 +134,7 @@ fn run_ratatui_app(
+     app_result
+ }
+ 
+-#[expect(
+-    clippy::print_stderr,
+-    reason = "TUI should not have been displayed yet, so we can write to stderr."
+-)]
++#[allow(clippy::print_stderr)]
+ fn assert_env_var_set() {
+     if std::env::var("OPENAI_API_KEY").is_err() {
+         eprintln!("Welcome to codex! It looks like you're missing: `OPENAI_API_KEY`");
+@@ -151,10 +145,7 @@ fn assert_env_var_set() {
+     }
+ }
+ 
+-#[expect(
+-    clippy::print_stderr,
+-    reason = "TUI should no longer be displayed, so we can write to stderr."
+-)]
++#[allow(clippy::print_stderr)]
+ fn restore() {
+     if let Err(err) = tui::restore() {
+         eprintln!(

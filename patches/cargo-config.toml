@@ -1,0 +1,5 @@
+[build]
+jobs = 1
+
+[target.i686-apple-darwin]
+linker = "/opt/local/bin/clang-mp-11"
