@@ -197,6 +197,10 @@ code_mode_host=$(dirname -- "$binary")/codex-code-mode-host
 "$script_root/scripts/verify-snow-leopard-binary.sh" "$binary"
 sha256sum "$binary"
 code_mode_host_status=unsupported-rusty-v8-sandbox-i686-apple-darwin
+if [[ ! -d "$checkout/codex-rs/code-mode-host" ]]; then
+    # A release from before the helper existed has only the CLI to report.
+    code_mode_host_status=not-in-this-release
+fi
 if [[ -f "$code_mode_host" ]]; then
     "$script_root/scripts/verify-snow-leopard-binary.sh" "$code_mode_host"
     sha256sum "$code_mode_host"

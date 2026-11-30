@@ -1,0 +1,26 @@
+diff --git a/codex-rs/http-client/src/outbound_proxy/macos.rs b/codex-rs/http-client/src/outbound_proxy/macos.rs
+--- a/codex-rs/http-client/src/outbound_proxy/macos.rs
++++ b/codex-rs/http-client/src/outbound_proxy/macos.rs
+@@ -58,12 +58,14 @@ unsafe extern "C" {
+     static kCFProxyHostNameKey: CFStringRef;
+     static kCFProxyPortNumberKey: CFStringRef;
+     static kCFProxyAutoConfigurationURLKey: CFStringRef;
++    #[cfg(not(target_arch = "x86"))]
+     static kCFProxyAutoConfigurationJavaScriptKey: CFStringRef;
+     static kCFProxyTypeNone: CFStringRef;
+     static kCFProxyTypeHTTP: CFStringRef;
+     static kCFProxyTypeHTTPS: CFStringRef;
+     static kCFProxyTypeSOCKS: CFStringRef;
+     static kCFProxyTypeAutoConfigurationURL: CFStringRef;
++    #[cfg(not(target_arch = "x86"))]
+     static kCFProxyTypeAutoConfigurationJavaScript: CFStringRef;
+ 
+     fn CFNetworkCopyProxiesForURL(url: CFURLRef, proxy_settings: CFDictionaryRef) -> CFArrayRef;
+@@ -224,6 +235,7 @@ fn proxy_entry_decision(
+         return pac_decision(execute_pac_url(&pac_url, target_url), target_url, origin);
+     }
+ 
++    #[cfg(not(target_arch = "x86"))]
+     if cf_string_equals(&proxy_type, unsafe {
+         kCFProxyTypeAutoConfigurationJavaScript
+     }) {

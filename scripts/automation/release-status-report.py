@@ -9,8 +9,9 @@ way. Nothing is inferred from a neighbouring release.
 Sources:
   --catalog   rust-release-catalog.tsv (which tags are final releases)
   --routes    output of route-release-recipes.py for the whole classification
-  --survey    survey-latest-stageability.sh results, any number; later files win
-  --ledger    backport-batch.py ledger, optional
+  --survey    survey-latest-stageability.sh or survey-older-stageability.sh
+              results, any number; for a release in several, the last one wins
+  --ledger    backport-batch.py ledgers, any number, read in the order given
   --physical  releases completed on the Mac, optional (ref, binary_sha256, note)
 """
 
@@ -57,9 +58,10 @@ def build_report(args: argparse.Namespace) -> list[dict[str, str]]:
     for path in args.survey:
         survey.update({row["ref"]: row for row in rows(path)})
     ledger: dict[str, list[dict[str, str]]] = {}
-    if args.ledger and args.ledger.is_file():
-        for row in rows(args.ledger):
-            ledger.setdefault(row["ref"], []).append(row)
+    for path in args.ledger:
+        if path.is_file():
+            for row in rows(path):
+                ledger.setdefault(row["ref"], []).append(row)
     physical = {row["ref"]: row for row in rows(args.physical)} if args.physical else {}
 
     report = []
@@ -96,7 +98,7 @@ def build_report(args: argparse.Namespace) -> list[dict[str, str]]:
         elif status in NO_RECIPE:
             obstacle = surveyed.get("detail", "").strip()
             row["detail"] = NO_RECIPE[status] + (
-                f"; staged with the latest track it stops at: {obstacle}" if obstacle else ""
+                f"; staging stops at: {obstacle}" if obstacle else ""
             )
         else:
             row["detail"] = "recipe exists; not built yet"
@@ -120,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--catalog", required=True, type=Path)
     parser.add_argument("--routes", required=True, type=Path)
     parser.add_argument("--survey", action="append", default=[], type=Path)
-    parser.add_argument("--ledger", type=Path)
+    parser.add_argument("--ledger", action="append", default=[], type=Path)
     parser.add_argument("--physical", type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args(argv)

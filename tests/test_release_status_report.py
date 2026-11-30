@@ -23,6 +23,11 @@ def write_tsv(path: Path, header: tuple[str, ...], rows: list[tuple[str, ...]]) 
     return path
 
 
+def read_tsv(path: Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as stream:
+        return list(csv.DictReader(stream, delimiter="\t"))
+
+
 class ReleaseStatusReport(unittest.TestCase):
     def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory()
@@ -117,9 +122,35 @@ class ReleaseStatusReport(unittest.TestCase):
     def test_a_release_without_a_recipe_says_what_stops_it(self) -> None:
         rows = self.report()
         self.assertEqual(rows["rust-v0.148.0"]["build"], "not built")
-        self.assertIn("no recipe for this family", rows["rust-v0.148.0"]["detail"])
+        self.assertIn("no recipe for this family; staging stops at: ", rows["rust-v0.148.0"]["detail"])
         self.assertIn("no_follow/unix.rs", rows["rust-v0.148.0"]["detail"])
         self.assertIn("written for other releases", rows["rust-v0.10.0"]["detail"])
+
+    def test_several_ledgers_and_surveys_are_read_in_the_order_given(self) -> None:
+        # A second builder kept its own ledger, and a later survey of the same
+        # release knows more than the first one did.
+        second = write_tsv(
+            self.root / "ledger-2.tsv", tuple(read_tsv(self.ledger)[0]),
+            [("t", "rust-v0.171.0", "c3", "f", "latest-new", "d1", "canary_required", "built",
+              "archive", "static", "6" * 64, "1", "a", "9", "CLI only")],
+        )
+        later = write_tsv(
+            self.root / "survey-2.tsv", ("ref", "commit", "rust_pin", "stage_source", "detail"),
+            [("rust-v0.148.0", "c4", "1.95.0", "failed", "unsupported: a newer reason")],
+        )
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--catalog", str(self.catalog), "--routes", str(self.routes),
+             "--survey", str(self.survey), "--survey", str(later),
+             "--ledger", str(self.ledger), "--ledger", str(second),
+             "--physical", str(self.physical), "--output", str(self.output)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = {row["ref"]: row for row in read_tsv(self.output)}
+        self.assertEqual((report["rust-v0.171.0"]["build"], report["rust-v0.171.0"]["binary_sha256"]),
+                         ("built", "6" * 64))
+        self.assertIn("staging stops at: unsupported: a newer reason", report["rust-v0.148.0"]["detail"])
+        self.assertNotIn("no_follow", report["rust-v0.148.0"]["detail"])
 
     def test_evidence_from_the_mac_belongs_to_the_exact_binary(self) -> None:
         # The rebuilt file is not the one that ran on the Mac.

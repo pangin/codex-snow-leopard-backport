@@ -22,6 +22,397 @@
       ]
     },
     {
+      "recipe_id": "older-slf13-af439e30",
+      "family_id": "slf-13-f6ed1e135af2",
+      "family_signature_sha256": "f6ed1e135af2a42caeba9b3955477bf27341005f134073bba1e657ed4d900e99",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf13-af439e30/recipe.json",
+      "recipe_digest": "5c4079233dc39e1115948df78a0a0a8450cea5188b2953ccbb528110993be2d1",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "mio@1.2.0",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "serial2@0.2.33",
+        "tokio@1.52.3",
+        "webbrowser@1.2.4"
+      ],
+      "canary_ref": "rust-v0.148.0",
+      "supported_refs": [
+        "rust-v0.148.0"
+      ]
+    },
+    {
+      "recipe_id": "older-slf13-f7bb59bf",
+      "family_id": "slf-13-f6ed1e135af2",
+      "family_signature_sha256": "f6ed1e135af2a42caeba9b3955477bf27341005f134073bba1e657ed4d900e99",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf13-f7bb59bf/recipe.json",
+      "recipe_digest": "f074965ccd028a4a984dc6bbd7f67dbe66ab0b5fab8f5fea9b88944633c03a24",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "mio@1.2.0",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "serial2@0.2.33",
+        "tokio@1.52.3",
+        "webbrowser@1.0.6"
+      ],
+      "canary_ref": "rust-v0.147.0",
+      "supported_refs": [
+        "rust-v0.147.0"
+      ]
+    },
+    {
+      "recipe_id": "older-slf09-0a56f072",
+      "family_id": "slf-09-242ad012a8dc",
+      "family_signature_sha256": "242ad012a8dc073d480f81c9ab8462f29c349aeb388bc5e4241650803efa5564",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf09-0a56f072/recipe.json",
+      "recipe_digest": "c54a3481ec58b0ba63d8fbf3e30fcc71b2be7dff8627cd6f2e0d2fbff1c11e72",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "mio@1.1.1",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "serial2@0.2.33",
+        "tokio@1.49.0",
+        "webbrowser@1.0.6"
+      ],
+      "canary_ref": "rust-v0.116.0",
+      "supported_refs": [
+        "rust-v0.100.0",
+        "rust-v0.101.0",
+        "rust-v0.102.0",
+        "rust-v0.103.0",
+        "rust-v0.104.0",
+        "rust-v0.106.0",
+        "rust-v0.107.0",
+        "rust-v0.110.0",
+        "rust-v0.111.0",
+        "rust-v0.112.0",
+        "rust-v0.113.0",
+        "rust-v0.114.0",
+        "rust-v0.115.0",
+        "rust-v0.116.0",
+        "rust-v0.99.0"
+      ]
+    },
+    {
+      "recipe_id": "older-slf10-a3b0724d",
+      "family_id": "slf-10-05592d942f22",
+      "family_signature_sha256": "05592d942f224bd0ebde0aad6e48e4ec5c9d6aa99f1bf2bb1c4c2518074af58c",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf10-a3b0724d/recipe.json",
+      "recipe_digest": "1f9efbf87c5f8a041dda17d3d1ea79d23aa2a7daf73e236731a6b224c5b11d48",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "mio@1.1.1",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "serial2@0.2.34",
+        "tokio@1.49.0",
+        "webbrowser@1.1.0"
+      ],
+      "canary_ref": "rust-v0.105.0",
+      "supported_refs": [
+        "rust-v0.105.0"
+      ]
+    },
+    {
+      "recipe_id": "older-slf08-31b4a982",
+      "family_id": "slf-08-9d68770147bc",
+      "family_signature_sha256": "9d68770147bc14fc4a0e3932e07212715d6fead963ae02502e4c74417ec60d56",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf08-31b4a982/recipe.json",
+      "recipe_digest": "774d7c8dd8a6989a8dbf3354b17216c04b7c80d121f8a868b5874849b30e4adf",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "mio@1.1.1",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "serial2@0.2.33",
+        "tokio@1.49.0",
+        "webbrowser@1.0.6"
+      ],
+      "canary_ref": "rust-v0.98.0",
+      "supported_refs": [
+        "rust-v0.95.0",
+        "rust-v0.96.0",
+        "rust-v0.97.0",
+        "rust-v0.98.0"
+      ]
+    },
+    {
+      "recipe_id": "older-slf07-e9492cd6",
+      "family_id": "slf-07-33faabf3ba60",
+      "family_signature_sha256": "33faabf3ba6006764b614709fb6755d706275db18297b00157fd4bd997e68767",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf07-e9492cd6/recipe.json",
+      "recipe_digest": "004f81e5e064d428d476c6736974b02690e3ed0ff51fab0e4abdf427943c20af",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "mio@1.0.4",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "serial2@0.2.31",
+        "tokio@1.49.0",
+        "webbrowser@1.0.6"
+      ],
+      "canary_ref": "rust-v0.94.0",
+      "supported_refs": [
+        "rust-v0.88.0",
+        "rust-v0.89.0",
+        "rust-v0.90.0",
+        "rust-v0.91.0",
+        "rust-v0.92.0",
+        "rust-v0.93.0",
+        "rust-v0.94.0"
+      ]
+    },
+    {
+      "recipe_id": "older-slf06-4fdb6762",
+      "family_id": "slf-06-d826f44bf08c",
+      "family_signature_sha256": "d826f44bf08c2589d95c62c93dfc7f7783abeb43212965deec50c6e014cc23a3",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf06-4fdb6762/recipe.json",
+      "recipe_digest": "88b4ce54a1f8b861a65e09abb5917070ab65adcaebe24f2616abe241fe06bfae",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "mio@1.0.4",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "serial2@0.2.31",
+        "tokio@1.48.0",
+        "webbrowser@1.0.6"
+      ],
+      "canary_ref": "rust-v0.87.0",
+      "supported_refs": [
+        "rust-v0.78.0",
+        "rust-v0.79.0",
+        "rust-v0.80.0",
+        "rust-v0.81.0",
+        "rust-v0.84.0",
+        "rust-v0.85.0",
+        "rust-v0.86.0",
+        "rust-v0.87.0"
+      ]
+    },
+    {
+      "recipe_id": "older-slf04-f871be06",
+      "family_id": "slf-04-5ac511930f1e",
+      "family_signature_sha256": "5ac511930f1e9ad0e660bd9e315278ddbce7c9fee54313a883daa4aa20076458",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf04-f871be06/recipe.json",
+      "recipe_digest": "e2f8bff1502386f8495d5ba1280430c65b3cb3672b9dd1560e15887d6a52fb47",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "mio@1.0.4",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "serial2@0.2.31",
+        "tokio@1.47.1",
+        "webbrowser@1.0.6"
+      ],
+      "canary_ref": "rust-v0.77.0",
+      "supported_refs": [
+        "rust-v0.64.0",
+        "rust-v0.65.0",
+        "rust-v0.66.0",
+        "rust-v0.69.0",
+        "rust-v0.71.0",
+        "rust-v0.72.0",
+        "rust-v0.73.0",
+        "rust-v0.74.0",
+        "rust-v0.75.0",
+        "rust-v0.76.0",
+        "rust-v0.77.0"
+      ]
+    },
+    {
+      "recipe_id": "older-slf04-1c5b97c4",
+      "family_id": "slf-04-5ac511930f1e",
+      "family_signature_sha256": "5ac511930f1e9ad0e660bd9e315278ddbce7c9fee54313a883daa4aa20076458",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf04-1c5b97c4/recipe.json",
+      "recipe_digest": "6c5877c4bf7d2783626b24076a2d4f21ccd107e00fc576255a497c9e6423b82b",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "mio@1.0.4",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "serial2@0.2.31",
+        "tokio@1.47.1",
+        "webbrowser@1.0.5"
+      ],
+      "canary_ref": "rust-v0.63.0",
+      "supported_refs": [
+        "rust-v0.24.0",
+        "rust-v0.25.0",
+        "rust-v0.26.0",
+        "rust-v0.27.0",
+        "rust-v0.28.0",
+        "rust-v0.29.0",
+        "rust-v0.30.0",
+        "rust-v0.31.0",
+        "rust-v0.32.0",
+        "rust-v0.33.0",
+        "rust-v0.34.0",
+        "rust-v0.35.0",
+        "rust-v0.36.0",
+        "rust-v0.37.0",
+        "rust-v0.38.0",
+        "rust-v0.39.0",
+        "rust-v0.40.0",
+        "rust-v0.41.0",
+        "rust-v0.42.0",
+        "rust-v0.45.0",
+        "rust-v0.46.0",
+        "rust-v0.47.0",
+        "rust-v0.48.0",
+        "rust-v0.49.0",
+        "rust-v0.50.0",
+        "rust-v0.52.0",
+        "rust-v0.53.0",
+        "rust-v0.54.0",
+        "rust-v0.55.0",
+        "rust-v0.56.0",
+        "rust-v0.57.0",
+        "rust-v0.58.0",
+        "rust-v0.59.0",
+        "rust-v0.60.1",
+        "rust-v0.61.0",
+        "rust-v0.63.0"
+      ]
+    },
+    {
+      "recipe_id": "older-slf05-bb46dce9",
+      "family_id": "slf-05-32d387289a9b",
+      "family_signature_sha256": "32d387289a9b85767b49e5ca0c9fc153edc0781255534bed9b5d7b4e7a82ad86",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf05-bb46dce9/recipe.json",
+      "recipe_digest": "e339aed28ad014766b2148933db187b58b227d36bede022bab1660a4a3aa5096",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "mio@1.0.4",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "serial2@0.2.33",
+        "tokio@1.47.1",
+        "webbrowser@1.0.5"
+      ],
+      "canary_ref": "rust-v0.44.0",
+      "supported_refs": [
+        "rust-v0.44.0"
+      ]
+    },
+    {
+      "recipe_id": "older-slf03-5425440a",
+      "family_id": "slf-03-c8304e900672",
+      "family_signature_sha256": "c8304e900672307b7dfae53e302fac65634311eb2b15b4904f8244dc5626de1a",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf03-5425440a/recipe.json",
+      "recipe_digest": "83e3896d06f3f7a810762bf051ef16655bf6ce14bff503d0227c7d1e5c09e43d",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "mio@1.0.4",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "tokio@1.47.1",
+        "webbrowser@1.0.5"
+      ],
+      "canary_ref": "rust-v0.23.0",
+      "supported_refs": [
+        "rust-v0.22.0",
+        "rust-v0.23.0"
+      ]
+    },
+    {
+      "recipe_id": "older-slf03-03bad27d",
+      "family_id": "slf-03-c8304e900672",
+      "family_signature_sha256": "c8304e900672307b7dfae53e302fac65634311eb2b15b4904f8244dc5626de1a",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf03-03bad27d/recipe.json",
+      "recipe_digest": "86338faf50ecee5825b9c8ed12993d5154541e1e6486de50239df0ab448483a5",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "mio@1.0.4",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "tokio@1.47.1"
+      ],
+      "canary_ref": "rust-v0.21.0",
+      "supported_refs": [
+        "rust-v0.12.0",
+        "rust-v0.13.0",
+        "rust-v0.14.0",
+        "rust-v0.15.0",
+        "rust-v0.16.0",
+        "rust-v0.19.0",
+        "rust-v0.20.0",
+        "rust-v0.21.0"
+      ]
+    },
+    {
+      "recipe_id": "older-slf02-53e27ffb",
+      "family_id": "slf-02-52eca26f8470",
+      "family_signature_sha256": "52eca26f847035b7199b01af631a5946c7f0156701c280699ae79da966b7f67e",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf02-53e27ffb/recipe.json",
+      "recipe_digest": "3f8521534db6c5f98b31b0d7398c385c510352251b19770a6a4fd7879692e2aa",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "mio@1.0.4",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "tokio@1.46.1"
+      ],
+      "canary_ref": "rust-v0.10.0",
+      "supported_refs": [
+        "rust-v0.10.0",
+        "rust-v0.5.0",
+        "rust-v0.6.0",
+        "rust-v0.7.0",
+        "rust-v0.8.0",
+        "rust-v0.9.0"
+      ]
+    },
+    {
+      "recipe_id": "older-slf01-99ebb21b",
+      "family_id": "slf-01-ab6914c92c1f",
+      "family_signature_sha256": "ab6914c92c1fa5d2ec91d7cb61c0973c40a9877f367964a610eea7013329c65d",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf01-99ebb21b/recipe.json",
+      "recipe_digest": "b34d8967468a2901d8b9d207d692237d49f4434381a77d999cdf9fe7c2c9bff1",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "mio@1.0.3",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "tokio@1.44.2"
+      ],
+      "canary_ref": "rust-v0.4.0",
+      "supported_refs": [
+        "rust-v0.2.0",
+        "rust-v0.3.0",
+        "rust-v0.4.0"
+      ]
+    },
+    {
       "recipe_id": "latest-slf18-rust1.99.1-832da956",
       "family_id": "slf-18-3b4ffc69e815",
       "family_signature_sha256": "3b4ffc69e815b3dd3d8bc5f04edab695c6167c3c98b11fa32683d1dc1f6f3adc",

@@ -1,0 +1,272 @@
+#!/usr/bin/env bash
+# Stage one release of the older track: the releases before the latest
+# track's layouts, which pin Rust versions this kit has no patched compiler
+# for and arrange their manifests in many different ways.
+#
+# The Snow Leopard changes are the ones the latest track makes, expressed so
+# that they follow the release instead of one manifest layout:
+#
+# - ring, security-framework 2.11.1, mio and tokio (and serial2 and
+#   webbrowser where the release locks them) are copied from the downloaded
+#   registry at exactly the locked version, after their archives were checked
+#   against the checksums in the release's own lock, and patched there.
+# - The workspace manifest gets its [patch.crates-io] entries from
+#   patch-local-crates.py, which proves it changed nothing else.
+# - Source patches are chosen by what the release's tree contains.
+#
+#   stage-older-cross.sh /path/to/codex-checkout
+#   stage-older-cross.sh --print-selection /path/to/repository
+#
+# --print-selection only reads the release's commit, so it works in any
+# repository that has it, checked out or not, and needs no downloads.
+set -euo pipefail
+
+mode=full
+if [[ $# -eq 2 && "$1" == "--print-selection" ]]; then
+    mode=$1
+    shift
+fi
+if [[ $# -ne 1 ]]; then
+    echo "usage: CODEX_TAG=rust-vX CODEX_COMMIT=OID $0 [--print-selection] /path/to/codex-checkout" >&2
+    exit 2
+fi
+: "${CODEX_TAG:?set the exact physical release ref}"
+: "${CODEX_COMMIT:?set the exact peeled release commit}"
+
+codex_root=$(cd -- "$1" && pwd -P)
+script_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+codex_rs="$codex_root/codex-rs"
+older_patches="$script_root/patches/older"
+latest_patches="$script_root/patches/latest"
+
+if ! git -C "$codex_root" cat-file -e "$CODEX_COMMIT^{commit}" 2>/dev/null; then
+    echo "not a repository that has $CODEX_TAG commit $CODEX_COMMIT: $codex_root" >&2
+    exit 2
+fi
+
+# Everything is decided from the commit the release is, not from whatever a
+# working copy holds.
+tree_file() {
+    git -C "$codex_root" show "$CODEX_COMMIT:codex-rs/$1" 2>/dev/null
+}
+tree_has() {
+    git -C "$codex_root" cat-file -e "$CODEX_COMMIT:codex-rs/$1" 2>/dev/null
+}
+release_lock=$(tree_file Cargo.lock) || {
+    echo "$CODEX_TAG has no codex-rs/Cargo.lock" >&2
+    exit 1
+}
+locked_versions() {
+    awk -v name="$1" '
+        $0 == "name = \"" name "\"" { found = 1; next }
+        found && /^version = / { gsub(/^version = "|"$/, ""); print }
+        { found = 0 }
+    ' <<< "$release_lock"
+}
+locked_checksum() {
+    awk -v name="$1" -v version="$2" '
+        /^\[\[package\]\]$/ { n = ""; v = "" }
+        /^name = / { n = $0; gsub(/^name = "|"$/, "", n) }
+        /^version = / { v = $0; gsub(/^version = "|"$/, "", v) }
+        /^checksum = / && n == name && v == version {
+            gsub(/^checksum = "|"$/, ""); print; exit
+        }
+    ' <<< "$release_lock"
+}
+# Print the one locked version of a crate, nothing when it is not locked, and
+# fail when the release locks several: the patch entry would replace only one.
+single_version() {
+    local versions
+    versions=$(locked_versions "$1")
+    if [[ "$versions" == *$'\n'* ]]; then
+        echo "$CODEX_TAG locks $1 at several versions: ${versions//$'\n'/ }" >&2
+        return 1
+    fi
+    printf '%s' "$versions"
+}
+require_locked() {
+    if ! locked_versions "$1" | grep -Fxq -- "$2"; then
+        echo "$CODEX_TAG does not lock $1 $2, which this track replaces" >&2
+        exit 1
+    fi
+}
+
+# The kit's ring patch and SecureTransport source are written for exactly
+# these versions, which every release so far locks.
+require_locked ring 0.17.14
+require_locked security-framework 2.11.1
+mio_version=$(single_version mio)
+tokio_version=$(single_version tokio)
+serial2_version=$(single_version serial2)
+webbrowser_version=$(single_version webbrowser)
+if [[ -z "$mio_version" || -z "$tokio_version" ]]; then
+    echo "$CODEX_TAG locks no mio or no tokio" >&2
+    exit 1
+fi
+
+local_crates=(ring security-framework mio tokio)
+[[ -n "$serial2_version" ]] && local_crates+=(serial2)
+[[ -n "$webbrowser_version" ]] && local_crates+=(webbrowser)
+
+# Source patches, chosen by what the tree contains. Each entry is a patch
+# file below patches/; a release that needs none stages with none.
+source_patches=()
+select_source_patches() {
+    local cli_manifest code_mode_manifest
+    # Read each file completely before searching it: a search that stops at
+    # the first match must not turn into a failed pipeline.
+    cli_manifest=$(tree_file cli/Cargo.toml || true)
+    code_mode_manifest=$(tree_file code-mode/Cargo.toml || true)
+    if ! grep -qx 'name = "codex-cli"' <<< "$cli_manifest"; then
+        echo "unsupported layout: codex-rs/cli is not the codex-cli package at $CODEX_TAG" >&2
+        return 1
+    fi
+    # From 0.117 to 0.146 codex-core links V8 through codex-code-mode, and V8
+    # has no 32-bit macOS build. That needs a change of its own, which this
+    # track does not have. Later releases keep V8 in a separate host binary.
+    if grep -Eq '^v8[[:space:]]*=' <<< "$code_mode_manifest"; then
+        echo "unsupported: the CLI of $CODEX_TAG links V8 through codex-code-mode, and V8 has no 32-bit macOS build" >&2
+        return 1
+    fi
+    # From 0.143 the HTTP client reads the system proxy settings through
+    # APIs newer than Mac OS X 10.6 and builds its TLS clients itself. The
+    # latest track patches that source from 0.149 on; here are the same
+    # changes for the file as it was before, with the patches of the latest
+    # track that already fit.
+    if tree_has http-client/src/outbound_proxy/macos.rs; then
+        source_patches=(
+            "$older_patches/codex-snow-leopard-api-proxy-only-early.patch"
+            "$latest_patches/codex-snow-leopard-rustls-auth.patch"
+            "$older_patches/codex-macos-autorelease-pool-early.patch"
+            "$latest_patches/codex-disable-code-mode-host-i686-macos.patch"
+        )
+    fi
+    verify_source_patches
+}
+# Prove against the commit itself, with no checkout, that the selected
+# patches apply one after another.
+verify_source_patches() {
+    [[ ${#source_patches[@]} -eq 0 ]] && return 0
+    local index patch_file
+    index=$(mktemp "${TMPDIR:-/tmp}/codex-sl-index.XXXXXX")
+    # Git creates the index itself; it only needs an unused name.
+    rm -f -- "$index"
+    GIT_INDEX_FILE="$index" git -C "$codex_root" read-tree "$CODEX_COMMIT"
+    for patch_file in "${source_patches[@]}"; do
+        if ! GIT_INDEX_FILE="$index" git -C "$codex_root" apply --cached "$patch_file" 2>/dev/null; then
+            rm -f -- "$index"
+            echo "unsupported: $(basename -- "$patch_file") does not fit the sources of $CODEX_TAG" >&2
+            return 1
+        fi
+    done
+    rm -f -- "$index"
+}
+select_source_patches
+
+if [[ "$mode" == "--print-selection" ]]; then
+    printf 'mio=%s\n' "$mio_version"
+    printf 'tokio=%s\n' "$tokio_version"
+    printf 'serial2=%s\n' "${serial2_version:-none}"
+    printf 'webbrowser=%s\n' "${webbrowser_version:-none}"
+    if [[ ${#source_patches[@]} -eq 0 ]]; then
+        printf 'source=none\n'
+    else
+        printf 'source=%s\n' "$(IFS=,; printf '%s' "${source_patches[*]##*/}")"
+    fi
+    exit 0
+fi
+
+if [[ ! -f "$codex_rs/Cargo.toml" ]]; then
+    echo "not a Codex checkout: $codex_root" >&2
+    exit 2
+fi
+actual_commit=$(git -C "$codex_root" rev-parse HEAD)
+if [[ "$actual_commit" != "$CODEX_COMMIT" ]]; then
+    echo "expected $CODEX_TAG commit $CODEX_COMMIT, found $actual_commit" >&2
+    exit 1
+fi
+if [[ -n "$(git -C "$codex_root" status --porcelain --untracked-files=normal)" ]]; then
+    echo "refusing to stage over an already modified checkout" >&2
+    exit 1
+fi
+
+cargo_home=${CARGO_HOME:?set the Cargo home the dependencies were downloaded into}
+registry_src="$cargo_home/registry/src"
+registry_cache="$cargo_home/registry/cache"
+
+# Copy one crate from the registry, after proving that the archive it was
+# unpacked from is the one the release locked.
+stage_crate() {
+    local name=$1 version=$2
+    local package="$name-$version" expected archive actual source destination
+    expected=$(locked_checksum "$name" "$version")
+    if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+        echo "$CODEX_TAG locks no crates.io checksum for $package" >&2
+        exit 1
+    fi
+    archive=$(find "$registry_cache" -type f -name "$package.crate" -print -quit 2>/dev/null || true)
+    source=$(find "$registry_src" -mindepth 2 -maxdepth 2 -type d -name "$package" -print -quit 2>/dev/null || true)
+    if [[ -z "$archive" || -z "$source" ]]; then
+        echo "missing downloaded crate $package; fetch the release's dependencies first" >&2
+        exit 1
+    fi
+    actual=$(sha256sum "$archive" | awk '{ print $1 }')
+    if [[ "$actual" != "$expected" ]]; then
+        echo "$package archive is $actual, but $CODEX_TAG locks $expected" >&2
+        exit 1
+    fi
+    destination="$codex_rs/patches/$name"
+    rm -rf -- "$destination"
+    cp -R -- "$source" "$destination"
+}
+apply_crate_patch() {
+    local name=$1 patch_file=$2
+    if ! patch -d "$codex_rs/patches/$name" -p1 --dry-run < "$patch_file" >/dev/null; then
+        echo "$(basename -- "$patch_file") does not apply to the $name this release locks" >&2
+        exit 1
+    fi
+    patch -d "$codex_rs/patches/$name" -p1 < "$patch_file"
+}
+
+mkdir -p -- "$codex_rs/patches"
+stage_crate ring 0.17.14
+stage_crate security-framework 2.11.1
+stage_crate mio "$mio_version"
+stage_crate tokio "$tokio_version"
+cp -- "$script_root/patches/security-framework/src/secure_transport.rs" \
+    "$codex_rs/patches/security-framework/src/secure_transport.rs"
+apply_crate_patch ring "$latest_patches/ring-i686-apple-darwin.patch"
+apply_crate_patch mio "$latest_patches/mio-fdupfd-snow-leopard.patch"
+apply_crate_patch tokio "$latest_patches/tokio-fdupfd-snow-leopard.patch"
+if [[ -n "$serial2_version" ]]; then
+    stage_crate serial2 "$serial2_version"
+    apply_crate_patch serial2 "$older_patches/serial2-ioctl-request-width.patch"
+fi
+if [[ -n "$webbrowser_version" ]]; then
+    stage_crate webbrowser "$webbrowser_version"
+    # Every webbrowser release opens URLs through an API newer than Mac OS X
+    # 10.6. The kit's replacement starts /usr/bin/open instead. The crate's
+    # macOS-only dependencies stay in its manifest, unused.
+    if [[ ! -f "$codex_rs/patches/webbrowser/src/macos.rs" ]]; then
+        echo "webbrowser $webbrowser_version has no src/macos.rs to replace" >&2
+        exit 1
+    fi
+    if grep -q 'dont_switch' "$codex_rs/patches/webbrowser/src/lib.rs"; then
+        cp -- "$latest_patches/webbrowser/src/macos.rs" "$codex_rs/patches/webbrowser/src/macos.rs"
+    else
+        # The same replacement for a webbrowser whose options cannot yet ask
+        # for the browser to stay in the background.
+        cp -- "$older_patches/webbrowser-open-command.rs" "$codex_rs/patches/webbrowser/src/macos.rs"
+    fi
+fi
+
+for source_patch in "${source_patches[@]}"; do
+    git -C "$codex_root" apply --check "$source_patch"
+    git -C "$codex_root" apply "$source_patch"
+done
+
+python3 "$script_root/scripts/patch-local-crates.py" \
+    --manifest "$codex_rs/Cargo.toml" "${local_crates[@]}"
+
+echo "staged Snow Leopard patches in $codex_root"
+echo "the build script binds Cargo.lock to the local crates"

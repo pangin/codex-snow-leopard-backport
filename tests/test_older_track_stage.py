@@ -1,0 +1,365 @@
+"""Staging an older release: decided from the commit, crates proven by the lock."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+STAGE = ROOT / "scripts" / "stage-older-cross.sh"
+SURVEY = ROOT / "scripts" / "survey-older-stageability.sh"
+REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
+CRATE_PATCHES = {
+    "ring": ROOT / "patches/latest/ring-i686-apple-darwin.patch",
+    "mio": ROOT / "patches/latest/mio-fdupfd-snow-leopard.patch",
+    "tokio": ROOT / "patches/latest/tokio-fdupfd-snow-leopard.patch",
+    "serial2": ROOT / "patches/older/serial2-ioctl-request-width.patch",
+}
+HUNK_RE = re.compile(r"@@ -(\d+)(?:,\d+)? \+\d+(?:,\d+)? @@")
+
+
+def preimage(*patches: Path) -> dict[str, str]:
+    """Build, for each file the patches touch, a file they all apply to.
+
+    Every hunk's old lines are put where the hunk expects them. Patches that
+    are applied one after another only work here when their hunks touch
+    different regions, which Git then finds again after the earlier ones
+    moved them.
+    """
+    regions: dict[str, list[tuple[int, list[str]]]] = {}
+    current: list[str] | None = None
+    for patch in patches:
+        for line in patch.read_text(encoding="utf-8").splitlines():
+            if line.startswith("--- "):
+                current = None
+                name = line[len("--- a/"):] if line.startswith("--- a/") else None
+            elif line.startswith(("diff ", "+++ ", "index ", "new file mode ")):
+                current = None
+            elif (hunk := HUNK_RE.match(line)) and name is not None:
+                current = []
+                regions.setdefault(name, []).append((int(hunk.group(1)), current))
+            elif current is not None and line[:1] in (" ", "-"):
+                current.append(line[1:])
+            elif current is not None and line == "":
+                current.append("")
+    files: dict[str, str] = {}
+    for name, hunks in regions.items():
+        lines: list[str] = []
+        for start, old in sorted(hunks):
+            assert start > len(lines), f"{name}: hunks overlap at line {start}"
+            lines.extend("// filler" for _ in range(start - 1 - len(lines)))
+            lines.extend(old)
+        files[name] = "\n".join(lines) + "\n"
+    return files
+
+
+class OlderTrackStage(unittest.TestCase):
+    def setUp(self) -> None:
+        git_bash = Path("C:/Program Files/Git/bin/bash.exe")
+        self.bash = str(git_bash) if os.name == "nt" and git_bash.is_file() else shutil.which("bash")
+        if not self.bash or not shutil.which("patch", path=self.tool_path()):
+            self.skipTest("Bash or patch unavailable")
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.checkout = self.root / "codex"
+        self.cargo_home = self.root / "cargo-home"
+        (self.checkout / "codex-rs" / "cli").mkdir(parents=True)
+        # The scripts call python3, which a Windows Python does not provide.
+        shims = self.root / "shims"
+        shims.mkdir()
+        (shims / "python3").write_text(
+            f'#!/bin/sh\nexec "{Path(sys.executable).as_posix()}" "$@"\n', encoding="utf-8", newline="\n"
+        )
+        (shims / "python3").chmod(0o755)
+        self.shims = shims
+        self.git("init", "-q")
+
+    @staticmethod
+    def tool_path() -> str:
+        extra = "C:/Program Files/Git/usr/bin" if os.name == "nt" else ""
+        return os.pathsep.join(filter(None, [os.environ.get("PATH", ""), extra]))
+
+    def git(self, *arguments: str, cwd: Path | None = None) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid",
+             "-c", "commit.gpgSign=false", "-c", "core.autocrlf=false", *arguments],
+            cwd=cwd or self.checkout, check=True, capture_output=True, text=True,
+        ).stdout.strip()
+
+    def add_crate(self, name: str, version: str, files: dict[str, str]) -> str:
+        """Put one downloaded crate into the Cargo home; return its checksum."""
+        archive = self.cargo_home / "registry/cache/index" / f"{name}-{version}.crate"
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        archive.write_bytes(f"archive of {name} {version}\n".encode())
+        source = self.cargo_home / "registry/src/index" / f"{name}-{version}"
+        for relative, text in {"Cargo.toml": f'[package]\nname = "{name}"\nversion = "{version}"\n',
+                               **files}.items():
+            path = source / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(text.encode())
+        return hashlib.sha256(archive.read_bytes()).hexdigest()
+
+    def release(self, crates: dict[str, str | list[str]], *, extra: dict[str, str] | None = None,
+                manifest: str = '[workspace]\nmembers = ["cli"]\n') -> str:
+        """Commit a release that locks the given crates; return the commit."""
+        lock = ["# This file is automatically @generated by Cargo.", "version = 4", ""]
+        for name, versions in sorted(crates.items()):
+            for version in [versions] if isinstance(versions, str) else versions:
+                files = {"src/secure_transport.rs": "// upstream\n"} if name == "security-framework" else {}
+                if name == "webbrowser":
+                    options = "dont_switch: bool," if version >= "1.2" else ""
+                    files = {"src/macos.rs": "// upstream Launch Services code\n",
+                             "src/lib.rs": f"pub struct BrowserOptions {{ dry_run: bool, {options} }}\n"}
+                if name in CRATE_PATCHES:
+                    files = preimage(CRATE_PATCHES[name])
+                checksum = self.add_crate(name, version, files)
+                lock += ["[[package]]", f'name = "{name}"', f'version = "{version}"',
+                         f'source = "{REGISTRY}"', f'checksum = "{checksum}"', ""]
+        rs = self.checkout / "codex-rs"
+        (rs / "Cargo.lock").write_bytes("\n".join(lock).encode())
+        (rs / "Cargo.toml").write_bytes(manifest.encode())
+        (rs / "cli" / "Cargo.toml").write_bytes(b'[package]\nname = "codex-cli"\nversion = "0.0.0"\n')
+        for relative, text in (extra or {}).items():
+            path = rs / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(text.encode())
+        self.git("add", "-A")
+        self.git("commit", "-qm", "release")
+        return self.git("rev-parse", "HEAD")
+
+    def stage(self, commit: str, *arguments: str, repository: Path | None = None,
+              ) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [self.bash, STAGE.as_posix(), *arguments, (repository or self.checkout).as_posix()],
+            env=os.environ | {
+                "CODEX_TAG": "rust-v0.30.0", "CODEX_COMMIT": commit,
+                "CARGO_HOME": self.cargo_home.as_posix(),
+                "PATH": self.shims.as_posix() + os.pathsep + os.environ["PATH"],
+            },
+            capture_output=True, text=True, check=False, timeout=120,
+        )
+
+    EARLY = {"ring": "0.17.14", "security-framework": "2.11.1", "mio": "1.0.4", "tokio": "1.46.1"}
+    FULL = EARLY | {"serial2": "0.2.31", "webbrowser": "1.0.5",
+                    "security-framework": ["2.11.1", "3.5.1"]}
+
+    def test_stages_the_locked_crates_and_binds_the_manifest_to_them(self) -> None:
+        commit = self.release(self.FULL)
+        result = self.stage(commit)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("staged Snow Leopard patches in", result.stdout)
+        patches = self.checkout / "codex-rs" / "patches"
+        self.assertEqual(sorted(path.name for path in patches.iterdir()),
+                         ["mio", "ring", "security-framework", "serial2", "tokio", "webbrowser"])
+        self.assertIn("libc::F_DUPFD, 0", (patches / "mio/src/sys/unix/selector/kqueue.rs").read_text())
+        self.assertIn("libc::F_SETFD, libc::FD_CLOEXEC",
+                      (patches / "tokio/src/runtime/signal/mod.rs").read_text())
+        self.assertIn("IOCTL_IOSSIOSPEED: libc::c_ulong",
+                      (patches / "serial2/src/sys/unix/apple.rs").read_text())
+        self.assertIn('perlasm_format: "macosx"', (patches / "ring/build.rs").read_text())
+        # Whole files the kit owns replace the crate's.
+        self.assertEqual(
+            (patches / "security-framework/src/secure_transport.rs").read_bytes(),
+            (ROOT / "patches/security-framework/src/secure_transport.rs").read_bytes(),
+        )
+        # webbrowser 1.0.5 has no dont_switch option, so it gets the replacement
+        # that does not read one.
+        staged_macos = (patches / "webbrowser/src/macos.rs").read_bytes()
+        self.assertEqual(staged_macos, (ROOT / "patches/older/webbrowser-open-command.rs").read_bytes())
+        self.assertIn(b'const OPEN: &str = "/usr/bin/open";', staged_macos)
+        self.assertNotIn(b"dont_switch", staged_macos)
+        # The copy of security-framework is the replaced 2.11.1, not 3.x.
+        self.assertIn('version = "2.11.1"', (patches / "security-framework/Cargo.toml").read_text())
+        manifest = tomllib.loads((self.checkout / "codex-rs/Cargo.toml").read_text())
+        self.assertEqual(
+            manifest["patch"]["crates-io"],
+            {name: {"path": f"patches/{name}"}
+             for name in ("ring", "security-framework", "mio", "tokio", "serial2", "webbrowser")},
+        )
+        # A staged checkout is not staged twice.
+        again = self.stage(commit)
+        self.assertEqual(again.returncode, 1)
+        self.assertIn("refusing to stage over an already modified checkout", again.stderr)
+
+    def test_a_newer_webbrowser_gets_the_latest_tracks_replacement(self) -> None:
+        commit = self.release(self.FULL | {"webbrowser": "1.2.4"})
+        self.assertEqual(self.stage(commit).returncode, 0)
+        staged = (self.checkout / "codex-rs/patches/webbrowser/src/macos.rs").read_bytes()
+        latest = (ROOT / "patches/latest/webbrowser/src/macos.rs").read_bytes()
+        self.assertEqual(staged, latest)
+        # The two replacements differ in nothing but that one option.
+        older = (ROOT / "patches/older/webbrowser-open-command.rs").read_text(encoding="utf-8")
+        removed = [line for line in latest.decode().splitlines() if line not in older.splitlines()]
+        self.assertEqual(removed, ["    if options.dont_switch {", '        command.arg("-g");'])
+
+    def test_a_release_without_the_optional_crates_gets_only_the_four(self) -> None:
+        commit = self.release(self.EARLY)
+        selection = self.stage(commit, "--print-selection")
+        self.assertEqual(selection.returncode, 0, selection.stderr)
+        self.assertEqual(
+            selection.stdout.split(),
+            ["mio=1.0.4", "tokio=1.46.1", "serial2=none", "webbrowser=none", "source=none"],
+        )
+        self.assertEqual(self.stage(commit).returncode, 0)
+        self.assertEqual(
+            sorted(path.name for path in (self.checkout / "codex-rs/patches").iterdir()),
+            ["mio", "ring", "security-framework", "tokio"],
+        )
+
+    def test_the_selection_is_read_from_the_commit_alone(self) -> None:
+        old = self.release(self.EARLY)
+        new = self.release(self.FULL)
+        # A repository with no files checked out answers for any commit in it.
+        bare = self.root / "bare.git"
+        self.git("clone", "-q", "--bare", self.checkout.as_posix(), bare.as_posix(), cwd=self.root)
+        for commit, serial in ((old, "serial2=none"), (new, "serial2=0.2.31")):
+            result = self.stage(commit, "--print-selection", repository=bare)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(serial, result.stdout.split())
+        # The survey runs the same script for every ref it is given.
+        self.git("tag", "rust-v0.9.0", old)
+        self.git("tag", "rust-v0.30.0", new)
+        self.git("fetch", "-q", self.checkout.as_posix(), "refs/tags/*:refs/tags/*", cwd=bare)
+        output = self.root / "survey.tsv"
+        survey = subprocess.run(
+            [self.bash, SURVEY.as_posix(), bare.as_posix(), output.as_posix()],
+            input="rust-v0.9.0\nrust-v0.30.0\n", capture_output=True, text=True, check=False,
+            timeout=120,
+        )
+        self.assertEqual(survey.returncode, 0, survey.stderr)
+        header, first, second = output.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(header.split("\t")[:3], ["ref", "commit", "rust_pin"])
+        self.assertEqual(first.split("\t")[:2], ["rust-v0.9.0", old])
+        self.assertEqual(first.split("\t")[9:11],
+                         ["mio=1.0.4;tokio=1.46.1;serial2=none;webbrowser=none;source=none", "ok"])
+        self.assertEqual(second.split("\t")[4], "2.11.1,3.5.1")
+        self.assertIn("serial2=0.2.31;webbrowser=1.0.5", second.split("\t")[9])
+
+    def test_refuses_a_release_whose_cli_links_v8(self) -> None:
+        commit = self.release(
+            self.FULL, extra={"code-mode/Cargo.toml": '[dependencies]\nv8 = { workspace = true }\n'}
+        )
+        for arguments in (("--print-selection",), ()):
+            result = self.stage(commit, *arguments)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("links V8 through codex-code-mode", result.stderr)
+        self.assertFalse((self.checkout / "codex-rs/patches").exists())
+        # Once V8 lives in a helper of its own, the CLI is stageable again.
+        commit = self.release(
+            self.FULL, extra={"code-mode/Cargo.toml": "[dependencies]\nserde = \"1\"\n",
+                              "code-mode-runtime/Cargo.toml": "[dependencies]\nv8 = \"150\"\n"},
+        )
+        self.assertEqual(self.stage(commit, "--print-selection").returncode, 0)
+
+    PROXY_ERA = (
+        ROOT / "patches/older/codex-snow-leopard-api-proxy-only-early.patch",
+        ROOT / "patches/latest/codex-snow-leopard-rustls-auth.patch",
+        ROOT / "patches/older/codex-macos-autorelease-pool-early.patch",
+        ROOT / "patches/latest/codex-disable-code-mode-host-i686-macos.patch",
+    )
+
+    def proxy_era_sources(self) -> dict[str, str]:
+        return {name[len("codex-rs/"):]: text for name, text in preimage(*self.PROXY_ERA).items()}
+
+    def test_a_release_that_reads_system_proxies_gets_its_source_patches(self) -> None:
+        commit = self.release(self.FULL, extra=self.proxy_era_sources())
+        selection = self.stage(commit, "--print-selection")
+        self.assertEqual(selection.returncode, 0, selection.stderr)
+        self.assertEqual(
+            selection.stdout.split()[-1],
+            "source=" + ",".join(patch.name for patch in self.PROXY_ERA),
+        )
+        # The same answer comes from a repository with nothing checked out.
+        bare = self.root / "bare.git"
+        self.git("clone", "-q", "--bare", self.checkout.as_posix(), bare.as_posix(), cwd=self.root)
+        self.assertEqual(self.stage(commit, "--print-selection", repository=bare).stdout, selection.stdout)
+
+        result = self.stage(commit)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rs = self.checkout / "codex-rs"
+        proxy = (rs / "http-client/src/outbound_proxy/macos.rs").read_text(encoding="utf-8")
+        # The two symbols Mac OS X 10.6 lacks are no longer declared for it.
+        self.assertEqual(proxy.count('#[cfg(not(target_arch = "x86"))]'), 3)
+        self.assertIn("with_autorelease_pool(|| resolve_inner(request_url, origin))", proxy)
+        self.assertTrue((rs / "http-client/src/macos_autorelease.rs").is_file())
+        self.assertIn("build_rustls_client_without_request_logging",
+                      (rs / "login/src/auth/default_client.rs").read_text(encoding="utf-8"))
+        self.assertIn('default_enabled: !cfg!(all(target_os = "macos", target_arch = "x86"))',
+                      (rs / "features/src/lib.rs").read_text(encoding="utf-8"))
+
+    def test_refuses_a_proxy_source_its_patches_do_not_fit(self) -> None:
+        sources = self.proxy_era_sources()
+        sources["http-client/src/outbound_proxy/macos.rs"] = "// rewritten upstream\n"
+        commit = self.release(self.FULL, extra=sources)
+        for arguments in (("--print-selection",), ()):
+            result = self.stage(commit, *arguments)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(
+                "codex-snow-leopard-api-proxy-only-early.patch does not fit the sources of rust-v0.30.0",
+                result.stderr,
+            )
+        self.assertFalse((self.checkout / "codex-rs/patches").exists())
+
+    def test_refuses_locks_the_track_cannot_replace(self) -> None:
+        cases = {
+            "another ring": (self.EARLY | {"ring": "0.16.20"}, "does not lock ring 0.17.14"),
+            "no security-framework 2.11.1": (
+                self.EARLY | {"security-framework": "3.5.1"}, "does not lock security-framework 2.11.1"),
+            "two mio": (self.EARLY | {"mio": ["0.8.11", "1.0.4"]}, "locks mio at several versions"),
+        }
+        for label, (crates, message) in cases.items():
+            with self.subTest(label):
+                result = self.stage(self.release(crates), "--print-selection")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(message, result.stderr)
+
+    def test_a_crate_is_only_used_when_its_archive_is_the_locked_one(self) -> None:
+        commit = self.release(self.EARLY)
+        archive = self.cargo_home / "registry/cache/index/tokio-1.46.1.crate"
+        archive.write_bytes(b"something else\n")
+        result = self.stage(commit)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("tokio-1.46.1 archive is", result.stderr)
+        self.assertIn("locks", result.stderr)
+
+        archive.unlink()
+        self.git("checkout", "-q", "--", ".")
+        shutil.rmtree(self.checkout / "codex-rs/patches", ignore_errors=True)
+        result = self.stage(commit)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("missing downloaded crate tokio-1.46.1", result.stderr)
+
+    def test_a_patch_that_does_not_fit_stops_the_staging(self) -> None:
+        commit = self.release(self.EARLY)
+        kqueue = self.cargo_home / "registry/src/index/mio-1.0.4/src/sys/unix/selector/kqueue.rs"
+        kqueue.write_text("// a mio this patch was never written for\n", encoding="utf-8")
+        result = self.stage(commit)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("mio-fdupfd-snow-leopard.patch does not apply to the mio this release locks",
+                      result.stderr)
+        # The manifest is only edited after every crate was staged.
+        self.assertNotIn("patch", tomllib.loads((self.checkout / "codex-rs/Cargo.toml").read_text()))
+
+    def test_refuses_another_commit_than_the_one_named(self) -> None:
+        first = self.release(self.EARLY)
+        self.release(self.FULL)
+        result = self.stage(first)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("expected rust-v0.30.0 commit", result.stderr)
+        missing = self.stage("0" * 40, "--print-selection")
+        self.assertEqual(missing.returncode, 2)
+        self.assertIn("not a repository that has", missing.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
