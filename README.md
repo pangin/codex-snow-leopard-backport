@@ -1,40 +1,117 @@
-# Codex Rust on macOS 10.6 Snow Leopard (i686)
+# Codex Rust on Mac OS X 10.6 Snow Leopard (i686)
 
-This repository is a reproducible patch kit for building the early Rust Codex CLI on an Intel 32-bit MacBook1,1 running Snow Leopard 10.6.8.
+This repository is a backport kit for running OpenAI Codex CLI releases on a 32-bit Intel Mac with Mac OS X 10.6.8. It contains patches and build automation only; it does not redistribute the Codex source tree, Apple SDK files, or built binaries.
 
-It targets the first Rust implementation of Codex (`31d0d7a305305ad557035a2edcab60b6be5018d8`, 2025-04-24). Current Codex requires Rust 1.95/edition 2024 and macOS 12+, so current `main` is not a viable native target for this machine.
+## Status
 
-## What is included
+<!-- status:begin -->
+As of 2026-11-30:
 
-- `patches/codex-rust-source.patch` — Rust 1.78-compatible Codex source and lockfile changes.
-- `patches/env-flags/` — local `env-flags` 0.1.0 patch without the Rust 1.80 gate and with `OnceLock`.
-- `patches/security-framework/src/secure_transport.rs` — uses Snow Leopard's `SSLNewContext`/`SSLDisposeContext` API. AquaTransport remains responsible for modern TLS inside the patched Security.framework.
-- `patches/mio/kqueue.rs` and `patches/tokio/signal.rs` — replace unsupported `F_DUPFD_CLOEXEC` with `F_DUPFD` plus `FD_CLOEXEC`.
-- `compat/getentropy.c` — supplies `getentropy` and `clock_gettime`, including Snow Leopard's `CLOCK_UPTIME_RAW` ID used by Rust's `Instant`.
+- **Latest upstream release, `rust-v0.172.0`** (commit `3d86e43b075adeba2193ec5c22ac92f55afd82e6`, tag object `fc3036dba44468096953f0e832f3fecd3adc0228`): cross-built with the patched Rust 1.99.1. The CLI is an i386 Mach-O executable with a 10.6 minimum and passes the static verifier. Linked binary: 452,708,764 bytes, SHA-256 `b6d058e4eb113e9744dbb156a33b162cd221af87d1838a18a6bd6c838dcd72fa`; the shipped form without local symbols: 341,397,964 bytes, SHA-256 `45943fc8cd3405536cf502ea4844125a0d48bee2ad467a9da40946a033f710cd`. **It has not yet run on the Mac.** The on-device checks, including the sign-in checks, wait for the owner to open a login session; until they pass it is a candidate, not an installed release.
+- **Installed on the Mac:** `rust-v0.155.1` (SHA-256 `a25c392d1bc5f45674575bbb8504ae12491e42c778b672c6ccdae5d33f1681d8`), which completed build, static verification, and version, help and sign-in checks on the real machine earlier.
+- **`rust-v0.11.0`** was rebuilt on the current builder through its pinned recipe and the release monitor's own steps: static verification passes (17,972,316 bytes, SHA-256 `660dcc106e52177a377161ae6853a0d03588dc4beee851e1a1d5158a9f223552`). This is a different binary from the one that was verified on the Mac (`e4012df4…`), because the build paths differ; it has static verification only.
+- **The other final releases:** the 42 from 0.149.0 to 0.172.0 stage cleanly and have recipes; their builds run as a batch and are recorded per release in the ledger described below. The 145 older final releases have no recipe yet, except 0.4.0 and 0.11.0.
 
-## Build
+`RELEASE_MATRIX.md` has the per-release record and the rules for calling a release complete.
+<!-- status:end -->
 
-Install Rust 1.78 for `i686-apple-darwin`, Cargo, and a Clang capable of targeting the MacOSX10.6 SDK. AquaTransport should already be installed on the Mac if HTTPS endpoints require modern TLS.
+The official repository has 1,549 `rust-v*` tags as of 2026-11-30; 187 of them are final GitHub releases (`rust-v0.2.0` to `rust-v0.172.0`). `rust-release-catalog.tsv` lists every tag with its release kind, `rust-release-classification.tsv` its dependency and source surface, and `BACKPORT_FAMILIES.md` the 18 compatibility families they fall into.
+
+`codex-code-mode-host` is not built for this target and is reported separately from the CLI. It needs rusty_v8 with the V8 sandbox, which requires a 64-bit pointer-compression cage; upstream publishes no `i686-apple-darwin` archive and has no macOS x86 source build. The backport turns the feature off by default on 32-bit macOS only, and every build records `unsupported-rusty-v8-sandbox-i686-apple-darwin`. The ordinary CLI and its direct tool path are unaffected.
+
+## What the kit changes
+
+- `toolchains/rust-<version>-snow-leopard.patch` builds a Rust compiler and standard library with a 10.6 deployment target, a Core Duo (`yonah`) baseline, no native thread-local storage, and `std::fs` fallbacks. Patches exist for Rust 1.95.0 and 1.99.1, the two releases that Codex 0.149 to 0.172 pin.
+- `toolchains/i686-apple-darwin-clang*` rewrites links to subframeworks into their Snow Leopard umbrella frameworks.
+- `compat/` supplies C entry points that 10.6 lacks: random, clock, `*at`, process queries, the Objective-C ARC runtime, and optional Security.framework symbols. `at_family.c` holds the three that Rust 1.99's `std` added (`unlinkat`, `renameat`, `fchmodat`).
+- `patches/latest/` holds the Codex source patches. Upstream moved the affected code several times, so most patches come in variants; `scripts/stage-latest-cross.sh` picks one per release from the source layout and refuses a layout it does not know.
+  - 32-bit integer widths (`codex-i686-source.patch`).
+  - Child processes: 10.6 has no `posix_spawn_file_actions_addchdir_np`, so the native launcher reports "unsupported" and Codex uses its existing fallback (`codex-snow-leopard-api*.patch`, four layouts). The same patches keep the system proxy lookup off two CFNetwork constants that 10.6 lacks.
+  - Sign-in: the `webbrowser` crate calls an `NSWorkspace` selector that does not exist on 10.6 and aborts; the local copy uses `/usr/bin/open`. The auth client uses Rustls, and the entry point runs inside an autorelease pool (`codex-macos-autorelease-pool*.patch`, five layouts).
+  - User verification binds LocalAuthentication, which has no 32-bit form. From 0.164 the kit narrows the crate's `target_os = "macos"` predicates to exclude x86 (`scripts/exclude-x86-from-macos-cfg.py`, or the equivalent reviewed patch for 0.171 and later); earlier releases use a feature gate.
+  - `ring`, `mio`, `tokio`, `serial2`, `security-framework` and `webbrowser` are replaced by patched local copies of exactly the versions the release locks.
+- `AWS_LC_SYS_NO_ASM=1` with `AWS_LC_SYS_CMAKE_BUILDER=0` selects AWS-LC's portable C implementation.
+- The release profile uses eight code-generation units without LTO: one large unit exceeds i386 Mach-O's 24-bit scattered-relocation limit.
+
+## Building one release
+
+Builds run in the `docker/Dockerfile.rust-bootstrap` image with three mounts: this kit at `/kit`, a build volume at `/work`, and the OSXCross tree with the 10.6 SDK at `/mnt/d/codex-snowleopard-build`. The examples use the paths of the reference builder.
+
+1. Patched toolchain, once per Rust release. Build the `library` alias: with `library/std` alone the sysroot has no `proc_macro` and every procedural macro fails to compile.
+
+   ```sh
+   bash /kit/scripts/build-toolchain-compat.sh /work/toolchain-compat
+   cd /work/rustc-1.99.1-src && python3 x.py build \
+       --config /kit/toolchains/bootstrap.rust-1.99.1.container.toml --stage 1 library
+   ```
+
+2. Download, stage and build. `CODEX_SL_TOOLCHAINS` maps each Rust pin to its patched toolchain; the scripts pick the one the release asks for.
+
+   ```sh
+   export CODEX_TAG=rust-v0.172.0 CODEX_COMMIT=3d86e43b075adeba2193ec5c22ac92f55afd82e6
+   export CARGO_HOME=/work/codex-cargo-home CARGO_TARGET_DIR=/work/codex-target/$CODEX_TAG
+   export CODEX_SL_TOOLCHAINS='1.95.0=/mnt/d/codex-snowleopard-build/rust-build;1.99.1=/work/rust-build,/work/official-rustup/toolchains/1.99.1-x86_64-unknown-linux-gnu/bin/cargo'
+   bash /kit/scripts/stage-latest-release.sh /work/checkout   # a clean checkout of the tag
+   bash /kit/scripts/build-latest-release.sh /work/checkout
+   bash /kit/scripts/verify-snow-leopard-binary.sh /work/codex-target/$CODEX_TAG/i686-apple-darwin/release/codex
+   ```
+
+The build prints the path of the binary and `code-mode-host-status`. Three things it does are worth knowing:
+
+- **The lock is derived, not resolved.** `scripts/lock-local-crates.py` takes the release's own `Cargo.lock`, drops only the registry source of the replaced crates, lets Cargo normalise the file, and then proves that nothing else moved. `cargo update -p` is not used: it re-resolves everything those crates depend on against whatever happens to be downloaded.
+- **Memory.** `scripts/memory-governor.py` pauses the youngest compilers while memory is short, so a high job count (`CODEX_SL_BUILD_JOBS`) does not get a nearly finished crate killed. If the kernel kills one anyway, the build finishes the remaining crates with one job.
+- **File times.** On a Windows drive shared into the container, timestamps that Cargo sets itself keep whole seconds only, and a second Cargo run would rebuild almost everything. The build gives all files in the target directory one common time before it reuses them.
+
+Run a long build from a copy of the kit, not from a checkout you are editing.
+
+## Checking and installing on the Mac
+
+`scripts/verify-snow-leopard-binary.sh` checks a binary without the Mac: i386 Mach-O, minimum OS 10.6, only libraries the 10.6 SDK has, and none of a list of symbols that 10.6 lacks.
+
+`scripts/run-device-checks.sh` runs the real checks from the Windows builder through PuTTY. It never authenticates: the owner opens a PuTTY window with connection sharing and logs in, and the script reuses that session.
 
 ```sh
-./scripts/build-snow-leopard.sh /Users/pangin/codex
+CODEX_SL_DEVICE=user@mac CODEX_SL_DEVICE_HOSTKEY=SHA256:... \
+    bash scripts/run-device-checks.sh path/to/codex 0.172.0 logs/0.172.0
 ```
 
-The argument is a checkout of the Codex repository. The script checks out the historical Rust implementation, applies the source patch, overlays the compatibility files into Cargo's cached crate sources, builds the compatibility archive, and runs:
+It copies the candidate to `~/codex-candidates/<version>-<digest>/` and runs, with isolated homes that never touch `~/.codex`:
+
+- `smoke-test-on-snow-leopard.sh`: `--version` and `--help`, with loader and CPU faults classified;
+- `test-login-on-snow-leopard.sh`: a clean `login status`, an API-key login stored in a file, the browser sign-in waiting for its local callback (this opens the default browser once), and device authorisation reaching its polling state against the real service. It never completes a sign-in: signing in to an account is the owner's step;
+- `test-completion-on-snow-leopard.sh`: shell completion output.
+
+With `--install DIR`, and only after every check passed, it copies the currently installed binary back to `DIR`, compares digests, switches `~/.local/bin/codex` to the candidate with `install-on-snow-leopard.sh`, and confirms from a new login shell that `codex` is the candidate. Earlier versions stay on the Mac beside it; settings, credentials and history are not touched.
+
+## Every release
+
+The latest-track scripts stage all 42 final releases from 0.149.0 to 0.172.0. `scripts/survey-latest-stageability.sh` records, per release, the Rust pin, the locked versions of the replaced crates, and which patch variants apply; `scripts/automation/make-latest-recipes.py` turns releases that share all of that into one recipe each, with every script and patch pinned by digest.
+
+`scripts/automation/backport-batch.py` builds a list of releases one after another through the same steps the monitor uses and appends one row per release to a ledger: commit, recipe, result, binary digest, verification level, or the step that failed and its first error. Checkouts and intermediate objects are removed after each release; the binaries are kept under `<work root>/artifacts/`. Nothing in the batch touches the Mac.
+
+Releases before 0.149 lock other versions of the replaced crates and need their own recipes. The survey records the first obstacle of each: in 0.148 the 32-bit source patch no longer finds `exec-server/src/no_follow/unix.rs`; from 0.147 down `webbrowser` is an older version than the local copy, and from 0.138 down so are `tokio` and `mio`. The first two historical families are done the earlier way, with `scripts/stage-family-0N-cross.sh` and `scripts/build-family-cross.sh` and a reviewed lock patch per release: `rust-v0.4.0` and `rust-v0.11.0` are complete on the Mac.
+
+`scripts/build-snow-leopard.sh` and the patch directories outside `patches/latest` and `patches/families` are the first, Rust 1.78-era backport of commit `31d0d7a305305ad557035a2edcab60b6be5018d8`. It is kept as a small known baseline and is not evidence for any release.
+
+## New-release automation
+
+`.github/workflows/codex-new-release.yml` runs every six hours and on demand.
+
+1. **Detect** (hosted runner): inventory and classify the official tags, compare them with the stored state, and queue what is new. Only final releases are queued by default (`CODEX_SL_QUEUE_POLICY`, `stable` or `all`); any tag can be built by naming it as `target_ref`. A tag whose object or commit changed stops the run.
+2. **Route**: each queued release needs a recipe from `scripts/automation/backport-recipes.json` whose family matches. A recipe lists the releases it was written for; the newest recipe of a family also takes later final releases of that family (`follows_family`). A release with no matching recipe, an unknown family, or a recipe whose physical canary is missing is parked for review, and the others go on. Parked releases are routed again when the registry changes.
+3. **Backport** (self-hosted builder): `scripts/automation/run-backport-release.sh` re-checks the recipe's digests, fetches the exact tag, stages, builds, verifies and archives. The result is a build receipt; the release is `awaiting_physical` until a receipt from the Mac is imported.
+4. **Finalize**: reconcile receipts and store the state for the next run.
+
+`scripts/automation/start-runner.sh OWNER/REPO` starts the builder as a container that sees only the build volume. Repository variables: `CODEX_SL_RUNNER_LABEL`, `CODEX_SL_UPSTREAM_REPO`, `CODEX_SL_WORK_ROOT`, `CODEX_SL_TARGET_ROOT`, and `CODEX_SL_AUTOBUILD=true` to let scheduled runs build.
+
+The automation never installs anything on the Mac. A new build becomes the default `codex` only through `run-device-checks.sh --install`, run by the owner.
+
+Credentials, Apple SDKs, cached crates, build outputs, and generated binaries stay outside this repository.
+
+## Tests
 
 ```sh
-cargo build --bin codex --locked --ignore-rust-version -j1
+python -m unittest discover -s tests -p 'test_*.py'
 ```
 
-The resulting binary is `codex-rs/target/debug/codex`. Verify with:
-
-```sh
-codex-rs/target/debug/codex --version
-codex-rs/target/debug/codex --help
-```
-
-The old CLI uses API-key authentication and is not the current ChatGPT login client. Keep credentials out of this repository.
-
-## Compatibility notes
-
-This is a 32-bit legacy build. It is intended for experimentation and local use, not as a supported current Codex release. The repository contains source patches only; it does not redistribute the Codex source tree or Apple's framework binaries.
+The memory-governor and installer tests need Linux and are skipped elsewhere; run them in the builder image.
