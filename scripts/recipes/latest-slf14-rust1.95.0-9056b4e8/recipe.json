@@ -1,6 +1,6 @@
 {
   "schema": "codex-snow-leopard-recipe-v1",
-  "recipe_id": "latest-slf14-rust1.95.0-afa5e577",
+  "recipe_id": "latest-slf14-rust1.95.0-9056b4e8",
   "family_id": "slf-14-4f8b7c18934f",
   "family_signature_sha256": "4f8b7c18934f4f38fba7335f4140c56cce3e625b8fb24c33303896e1aade2095",
   "canary": {
@@ -45,10 +45,6 @@
     {
       "path": "scripts/lock-local-crates.py",
       "sha256": "41388726035c037e94537bebdf0e7d5783ac48c15e7e909d3a42508b4ad76c3c"
-    },
-    {
-      "path": "scripts/memory-governor.py",
-      "sha256": "91b110776fd9423546cc179a6639b62da5d7fe5974d1f9b9e173f2e9eb50cd0c"
     },
     {
       "path": "scripts/settle-target-times.py",

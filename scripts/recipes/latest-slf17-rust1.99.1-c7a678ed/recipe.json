@@ -1,25 +1,25 @@
 {
   "schema": "codex-snow-leopard-recipe-v1",
-  "recipe_id": "latest-slf15-rust1.95.0-bfc3faf0",
-  "family_id": "slf-15-52b2a119ea50",
-  "family_signature_sha256": "52b2a119ea50721706f8ad8b0135c5d6a3a54332ca38502cccfdd4f3137c6d96",
+  "recipe_id": "latest-slf17-rust1.99.1-c7a678ed",
+  "family_id": "slf-17-fcb79d629907",
+  "family_signature_sha256": "fcb79d629907c7cc277e48fb0b6b4651b322c092828d62ae1a125105b813c9cd",
   "canary": {
-    "ref": "rust-v0.155.1",
-    "tag_object": "4e21628f9ec9ee656650cd2b62ef92225725b5ac",
-    "commit": "be2951ea34f0d295ed0becf97079f92fa5f6950e"
+    "ref": "rust-v0.165.0",
+    "tag_object": "e374836b2728d9b7aa981c2902649e640a2edaa8",
+    "commit": "360319d8dee62d87e2d59fc0c21805d79519cfed"
   },
   "target": {
     "triple": "i686-apple-darwin",
     "minimum_macos": "10.6",
-    "rust_pin": "1.95.0",
-    "compiler_commit": "59807616e1fa2540724bfbac14d7976d7e4a3860",
-    "compiler_patch_sha256": "004520c38675abb331031901a2eb3c8934c7ea805c6289195269468079e8b850"
+    "rust_pin": "1.99.1",
+    "compiler_commit": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+    "compiler_patch_sha256": "57ec16360a0fe0c7e722096cbfa9f24891a1f4123eec8c89e0e2e8bce2d75a39"
   },
   "patch_selection": {
-    "snow_leopard_api_patch": "codex-snow-leopard-api.patch",
-    "rustls_auth_patch": "codex-snow-leopard-rustls-auth.patch",
-    "autorelease_patch": "codex-macos-autorelease-pool.patch",
-    "verification": "feature-patches"
+    "snow_leopard_api_patch": "codex-snow-leopard-api-modern.patch",
+    "rustls_auth_patch": "codex-snow-leopard-rustls-auth-modern.patch",
+    "autorelease_patch": "codex-macos-autorelease-pool-native-roots-early.patch",
+    "verification": "cfg-rule"
   },
   "scripts": [
     {
@@ -45,10 +45,6 @@
     {
       "path": "scripts/lock-local-crates.py",
       "sha256": "41388726035c037e94537bebdf0e7d5783ac48c15e7e909d3a42508b4ad76c3c"
-    },
-    {
-      "path": "scripts/memory-governor.py",
-      "sha256": "91b110776fd9423546cc179a6639b62da5d7fe5974d1f9b9e173f2e9eb50cd0c"
     },
     {
       "path": "scripts/settle-target-times.py",

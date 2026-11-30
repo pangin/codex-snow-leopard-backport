@@ -6,12 +6,18 @@ end of a Codex build several of the largest crates compile at once and
 together outgrow the builder; the kernel then kills one of them and its work,
 often twenty minutes of it, is lost.
 
-This runs the given command and watches the compilers below it. When their
-combined memory passes the high mark it pauses the youngest ones (SIGSTOP),
-so the older ones can finish and give their memory back; below the low mark
-it lets them continue, oldest first. At least one compiler always runs.
-Nothing is killed and no output changes: a paused compiler resumes exactly
-where it stopped.
+This runs the given command and watches the compilers below it:
+
+- While one compiler is large, every other one is paused (SIGSTOP), the
+  moment it is seen. The largest crate needs most of the builder by itself,
+  so the others must be stopped while they are still small: a paused
+  compiler keeps the memory it has.
+- When the compilers together pass the high mark, the youngest is paused.
+- When no large compiler is running and memory is below the low mark, or
+  nothing is running at all, the oldest paused compiler continues.
+
+At least one compiler always runs. Nothing is killed and no output changes:
+a paused compiler resumes exactly where it stopped.
 
     memory-governor.py [options] -- command [argument ...]
 
@@ -94,9 +100,21 @@ def send(pid: int, signum: int) -> bool:
 
 def govern(command: list[str], args: argparse.Namespace) -> int:
     limit = args.limit_bytes or memory_limit()
-    high, low = int(limit * args.high), int(limit * args.low)
+    high, low, large = (int(limit * share) for share in (args.high, args.low, args.large))
     child = subprocess.Popen(command)
     paused: dict[int, int] = {}  # pid -> start time, to recognise a reused pid
+
+    def report(action: str, process_id: int, used: int, why: str) -> None:
+        print(
+            f"memory-governor: {action} {args.name} {process_id} ({used >> 20} MiB in use; {why})",
+            file=sys.stderr,
+            flush=True,
+        )
+
+    def pause(process: Process, used: int, why: str) -> None:
+        if send(process.pid, signal.SIGSTOP):
+            paused[process.pid] = process.started
+            report("paused", process.pid, used, why)
 
     def release_all(*_: object) -> None:
         for pid in list(paused):
@@ -123,25 +141,19 @@ def govern(command: list[str], args: argparse.Namespace) -> int:
                     del paused[pid]
             running = [process for process in compilers if process.pid not in paused]
             used = sum(process.resident for process in tree)
-            if used > high and len(running) > 1:
-                victim = running[-1]
-                if send(victim.pid, signal.SIGSTOP):
-                    paused[victim.pid] = victim.started
-                    print(
-                        f"memory-governor: paused {args.name} {victim.pid} "
-                        f"({used >> 20} MiB in use, mark {high >> 20} MiB)",
-                        file=sys.stderr,
-                        flush=True,
-                    )
-            elif paused and (used < low or not running):
+            large_running = [process for process in running if process.resident >= large]
+            if large_running and len(running) > 1:
+                # The oldest large compiler goes on alone.
+                for process in running:
+                    if process is not large_running[0]:
+                        pause(process, used, f"{large_running[0].pid} is large")
+            elif used > high and len(running) > 1:
+                pause(running[-1], used, f"above {high >> 20} MiB")
+            elif paused and not large_running and (used < low or not running):
                 pid = min(paused, key=paused.get)
                 del paused[pid]
                 if send(pid, signal.SIGCONT):
-                    print(
-                        f"memory-governor: resumed {args.name} {pid} ({used >> 20} MiB in use)",
-                        file=sys.stderr,
-                        flush=True,
-                    )
+                    report("resumed", pid, used, "memory is free" if running else "nothing was running")
     finally:
         release_all()
     return child.returncode if child.returncode >= 0 else 128 - child.returncode
@@ -159,10 +171,12 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--limit-bytes", type=int, help="override the detected memory limit")
-    # A paused compiler keeps what it holds and the one left running still
-    # grows, so pausing has to start well before the limit.
     parser.add_argument("--high", type=fraction, default=0.55, help="pause above this share")
     parser.add_argument("--low", type=fraction, default=0.40, help="resume below this share")
+    parser.add_argument(
+        "--large", type=fraction, default=0.15,
+        help="a compiler holding this share of the limit runs alone",
+    )
     parser.add_argument("--interval", type=float, default=1.0, help="seconds between checks")
     parser.add_argument("--name", default="rustc", help="process name of the compilers")
     parser.add_argument("command", nargs=argparse.REMAINDER)

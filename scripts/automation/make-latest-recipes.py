@@ -33,12 +33,14 @@ SCRIPTS = (
     "scripts/fetch-latest-deps.sh",
     "scripts/latest-toolchain.sh",
     "scripts/lock-local-crates.py",
-    "scripts/memory-governor.py",
     "scripts/settle-target-times.py",
     "scripts/stage-latest-cross.sh",
     "scripts/stage-latest-release.sh",
     "scripts/verify-snow-leopard-binary.sh",
 )
+# scripts/memory-governor.py is deliberately not listed: it only decides when
+# each compiler runs, so tuning it for a builder's memory must not turn every
+# recipe into a new one that needs its canary again.
 STAGE_SCRIPT = "scripts/stage-latest-release.sh"
 BUILD_SCRIPT = "scripts/build-latest-release.sh"
 PATCH_FILES = (

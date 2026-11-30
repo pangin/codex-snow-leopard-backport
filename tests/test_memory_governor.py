@@ -50,12 +50,14 @@ class MemoryGovernor(unittest.TestCase):
             capture_output=True, text=True, check=False, timeout=timeout,
         )
 
-    def build_command(self, megabytes: int, seconds: float) -> list[str]:
+    def build_command(self, megabytes: int | tuple[int, int, int], seconds: float) -> list[str]:
         # Three compilers, started a little apart, as Cargo would run them.
+        sizes = (megabytes,) * 3 if isinstance(megabytes, int) else megabytes
         script = textwrap.dedent(
             f"""\
+            sizes=({sizes[0]} {sizes[1]} {sizes[2]})
             for index in 1 2 3; do
-                "{self.compiler}" {megabytes} {seconds} "{self.root}/done-$index" &
+                "{self.compiler}" "${{sizes[index - 1]}}" {seconds} "{self.root}/done-$index" &
                 sleep 0.4
             done
             wait
@@ -71,13 +73,15 @@ class MemoryGovernor(unittest.TestCase):
         return result
 
     def test_pauses_the_youngest_and_lets_every_compiler_finish(self) -> None:
-        # Three compilers of ~50 MiB each against a 100 MiB high mark.
+        # Three compilers of ~50 MiB each against a 100 MiB high mark. None
+        # counts as large here, so only their sum matters.
         result = self.govern(
-            "--limit-bytes", str(200 * MIB), "--high", "0.5", "--low", "0.3",
+            "--limit-bytes", str(200 * MIB), "--high", "0.5", "--low", "0.3", "--large", "1",
             *self.build_command(40, 2.0),
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("memory-governor: paused rustc", result.stderr)
+        self.assertIn("above 100 MiB", result.stderr)
         self.assertIn("memory-governor: resumed rustc", result.stderr)
         finished = self.finished()
         # The oldest was never stopped. The youngest waited for memory: left
@@ -85,6 +89,25 @@ class MemoryGovernor(unittest.TestCase):
         # before it starts its own clock, so compare finishing times.)
         self.assertLess(finished[1][0], 2.6)
         self.assertGreater(finished[3][1] - finished[1][1], 1.5)
+
+    def test_a_large_compiler_runs_alone_even_with_memory_to_spare(self) -> None:
+        # The first compiler holds ~70 MiB of a 200 MiB limit, the others
+        # almost nothing. Their sum stays far below the high mark, but the
+        # small ones are stopped at once so that they cannot grow beside it.
+        result = self.govern(
+            "--limit-bytes", str(200 * MIB), "--high", "0.9", "--low", "0.8", "--large", "0.3",
+            *self.build_command((60, 2, 2), 2.0),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr.count("is large"), 2, result.stderr)
+        self.assertNotIn("above", result.stderr)
+        finished = self.finished()
+        self.assertLess(finished[1][0], 2.6)
+        # Unpaused they would finish 0.4 s and 0.8 s after the first.
+        self.assertGreater(finished[2][1] - finished[1][1], 1.0)
+        self.assertGreater(finished[3][1] - finished[1][1], 1.0)
+        # Once the large one is gone the small ones run side by side again.
+        self.assertLess(abs(finished[3][1] - finished[2][1]), 1.0)
 
     def test_leaves_a_build_alone_below_the_mark(self) -> None:
         result = self.govern(

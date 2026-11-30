@@ -1,12 +1,12 @@
 {
   "schema": "codex-snow-leopard-recipe-v1",
-  "recipe_id": "latest-slf17-rust1.95.0-606d54d0",
-  "family_id": "slf-17-fcb79d629907",
-  "family_signature_sha256": "fcb79d629907c7cc277e48fb0b6b4651b322c092828d62ae1a125105b813c9cd",
+  "recipe_id": "latest-slf18-rust1.95.0-a9a39a28",
+  "family_id": "slf-18-3b4ffc69e815",
+  "family_signature_sha256": "3b4ffc69e815b3dd3d8bc5f04edab695c6167c3c98b11fa32683d1dc1f6f3adc",
   "canary": {
-    "ref": "rust-v0.157.1",
-    "tag_object": "ac0e23e5232692b95268583c8278c50b8c436d2b",
-    "commit": "36650394c5b38c2990ccf2a3457165ca3e9d9726"
+    "ref": "rust-v0.170.0",
+    "tag_object": "72f97c309fb0f78b6f35cce455adf416e6a51571",
+    "commit": "29eb79e9866b3262a777fdf8195c1b9e63684c91"
   },
   "target": {
     "triple": "i686-apple-darwin",
@@ -16,10 +16,10 @@
     "compiler_patch_sha256": "004520c38675abb331031901a2eb3c8934c7ea805c6289195269468079e8b850"
   },
   "patch_selection": {
-    "snow_leopard_api_patch": "codex-snow-leopard-api-macos-child.patch",
+    "snow_leopard_api_patch": "codex-snow-leopard-api-modern.patch",
     "rustls_auth_patch": "codex-snow-leopard-rustls-auth-modern.patch",
-    "autorelease_patch": "codex-macos-autorelease-pool-modern.patch",
-    "verification": "feature-patches"
+    "autorelease_patch": "codex-macos-autorelease-pool-native-roots.patch",
+    "verification": "cfg-rule"
   },
   "scripts": [
     {
@@ -45,10 +45,6 @@
     {
       "path": "scripts/lock-local-crates.py",
       "sha256": "41388726035c037e94537bebdf0e7d5783ac48c15e7e909d3a42508b4ad76c3c"
-    },
-    {
-      "path": "scripts/memory-governor.py",
-      "sha256": "91b110776fd9423546cc179a6639b62da5d7fe5974d1f9b9e173f2e9eb50cd0c"
     },
     {
       "path": "scripts/settle-target-times.py",
@@ -502,7 +498,7 @@
     }
   ],
   "patched_packages": [
-    "mio@1.2.0",
+    "mio@1.2.4",
     "ring@0.17.14",
     "security-framework@2.11.1",
     "serial2@0.2.33",
