@@ -35,10 +35,12 @@ THIRD = ("slf-03-c8304e900672", "c8304e900672" + "0" * 52)
 FOURTH = ("slf-04-5ac511930f1e", "5ac511930f1e" + "0" * 52)
 NINTH = ("slf-09-242ad012a8dc", "242ad012a8dc" + "0" * 52)
 EARLY = "mio=1.0.4;tokio=1.46.1;serial2=none;webbrowser=none;source=none"
-V8 = "unsupported: the CLI links V8 through codex-code-mode"
+REFUSED = "unsupported: codex-snow-leopard-rustls-auth.patch does not fit the sources"
 # ref, family, rust pin, mio, tokio, serial2, webbrowser, outcome
 RELEASES = (
-    ("rust-v0.117.0", NINTH, "1.93.0", "1.1.1", "1.49.0", "0.2.33", "1.0.6", V8),
+    ("rust-v0.143.0", NINTH, "1.95.0", "1.2.0", "1.52.3", "0.2.33", "1.0.6", REFUSED),
+    ("rust-v0.117.0", NINTH, "1.93.0", "1.1.1", "1.49.0", "0.2.33", "1.0.6", ""),
+    ("rust-v0.116.0", NINTH, "1.93.0", "1.1.1", "1.49.0", "0.2.33", "1.0.6", ""),
     ("rust-v0.30.0", FOURTH, "1.89.0", "1.0.4", "1.47.1", "0.2.31", "1.0.5", ""),
     ("rust-v0.24.0", FOURTH, "1.89.0", "1.0.4", "1.47.1", "0.2.31", "1.0.5", ""),
     ("rust-v0.23.0", THIRD, "1.89.0", "1.0.4", "1.47.1", "", "1.0.5", ""),
@@ -54,9 +56,13 @@ def oid(ref: str, salt: str) -> str:
     return hashlib.sha1(f"{salt}:{ref}".encode()).hexdigest()
 
 
-def selection(mio: str, tokio: str, serial2: str, webbrowser: str) -> str:
+def selection(ref: str, mio: str, tokio: str, serial2: str, webbrowser: str) -> str:
+    # 0.117.0 stands for the releases whose CLI links V8.
+    v8 = "146.4.0" if ref == "rust-v0.117.0" else "none"
+    # Its neighbour below 0.117 locks the aws-lc-sys that needs a patched copy.
+    aws_lc_sys = "0.37.0" if ref == "rust-v0.116.0" else "none"
     return (f"mio={mio};tokio={tokio};serial2={serial2 or 'none'};"
-            f"webbrowser={webbrowser or 'none'};source=none")
+            f"webbrowser={webbrowser or 'none'};aws-lc-sys={aws_lc_sys};v8={v8};source=none")
 
 
 class MakeOlderRecipes(unittest.TestCase):
@@ -65,7 +71,9 @@ class MakeOlderRecipes(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.repo = Path(directory.name)
         for raw in (*maker.SCRIPTS, *maker.PATCH_FILES, maker.COMPILER_PATCH,
-                    "patches/older/serial2-ioctl-request-width.patch",
+                    *(raw for group in maker.CRATE_INPUTS.values() for raw in group),
+                    *(raw for group in maker.CRATE_SCRIPTS.values() for raw in group),
+                    "patches/older/proxy-early.patch", "patches/latest/auth.patch",
                     "scripts/stage-family-02-cross.sh", "scripts/build-family-cross.sh",
                     "scripts/build-latest-release.sh", "scripts/stage-latest-release.sh"):
             path = self.repo / raw
@@ -82,7 +90,7 @@ class MakeOlderRecipes(unittest.TestCase):
             ("ref", "commit", "rust_pin", "ring", "security_framework", "mio", "tokio",
              "serial2", "webbrowser", "selection", "stage_source", "detail"),
             [(ref, oid(ref, "commit"), pin, "0.17.14", "2.11.1,3.5.1", mio, tokio, serial2,
-              webbrowser, "" if why else selection(mio, tokio, serial2, webbrowser),
+              webbrowser, "" if why else selection(ref, mio, tokio, serial2, webbrowser),
               "failed" if why else "ok", why)
              for ref, _, pin, mio, tokio, serial2, webbrowser, why in RELEASES],
         )
@@ -91,7 +99,10 @@ class MakeOlderRecipes(unittest.TestCase):
             ("ref", "tag_object", "peeled_commit", "classification_status",
              "family_signature_sha256"),
             [(ref, oid(ref, "tag"), oid(ref, "commit"), "ok", family[1])
-             for ref, family, *_ in RELEASES],
+             for ref, family, *_ in RELEASES]
+            # The canary of the latest-track recipe that is already registered.
+            + [("rust-v0.150.0", oid("rust-v0.150.0", "tag"), oid("rust-v0.150.0", "commit"),
+                "ok", NINTH[1])],
         )
         self.write_tsv(
             self.families,
@@ -102,7 +113,7 @@ class MakeOlderRecipes(unittest.TestCase):
         # the latest track last.
         self.reviewed = self.recipe("family-02-test", SECOND, "rust-v0.11.0", "historical",
                                     "scripts/stage-family-02-cross.sh", "scripts/build-family-cross.sh")
-        self.latest = self.recipe("latest-test", NINTH, "rust-v0.117.0", "latest",
+        self.latest = self.recipe("latest-test", NINTH, "rust-v0.150.0", "latest",
                                   "scripts/stage-latest-release.sh", "scripts/build-latest-release.sh")
         self.write_json(automation / "backport-recipes.json",
                         {"schema_version": 1, "recipes": [self.reviewed, self.latest]})
@@ -169,6 +180,8 @@ class MakeOlderRecipes(unittest.TestCase):
         self.assertEqual(
             [(r["canary_ref"], r["supported_refs"]) for r in self.older()],
             [
+                ("rust-v0.117.0", ["rust-v0.117.0"]),
+                ("rust-v0.116.0", ["rust-v0.116.0"]),
                 ("rust-v0.30.0", ["rust-v0.24.0", "rust-v0.30.0"]),
                 # The same family, but with a crate more to replace.
                 ("rust-v0.23.0", ["rust-v0.23.0"]),
@@ -190,12 +203,30 @@ class MakeOlderRecipes(unittest.TestCase):
             scripts = [item["path"] for item in manifest["scripts"]]
             self.assertIn(recipe["stage_script"], scripts)
             self.assertIn(recipe["build_script"], scripts)
-            self.assertIn("patches/older/serial2-ioctl-request-width.patch",
-                          [item["path"] for item in manifest["patches"]])
+            # A recipe pins the patches its own releases take, and no others.
+            pinned = {item["path"] for item in manifest["patches"]}
+            self.assertLessEqual(set(maker.PATCH_FILES), pinned)
+            for crate, files in maker.CRATE_INPUTS.items():
+                replaced = any(package.startswith(crate + "@") for package in recipe["patched_packages"])
+                self.assertEqual(set(files) <= pinned, replaced, (recipe["canary_ref"], crate))
+                self.assertEqual(bool(set(files) & pinned), replaced, (recipe["canary_ref"], crate))
+            self.assertEqual("scripts/stub-v8-for-code-mode.py" in scripts,
+                             any(package.startswith("v8@") for package in recipe["patched_packages"]))
             # Built with the track's compiler, whatever each release pins.
             self.assertEqual(manifest["target"]["rust_pin"], "1.95.0")
             self.assertEqual(manifest["target"]["compiler_commit"], maker.COMPILER_COMMIT)
-        newest, _, _, oldest = self.older()
+        with_v8, with_aws_lc, newest, _, _, oldest = self.older()
+        self.assertEqual(
+            with_aws_lc["patched_packages"],
+            ["aws-lc-sys@0.37.0", "mio@1.1.1", "ring@0.17.14", "security-framework@2.11.1",
+             "serial2@0.2.33", "tokio@1.49.0", "webbrowser@1.0.6"],
+        )
+        # The stand-in for V8 is one more crate the recipe replaces.
+        self.assertEqual(
+            with_v8["patched_packages"],
+            ["mio@1.1.1", "ring@0.17.14", "security-framework@2.11.1", "serial2@0.2.33",
+             "tokio@1.49.0", "v8@146.4.0", "webbrowser@1.0.6"],
+        )
         self.assertEqual(
             newest["patched_packages"],
             ["mio@1.0.4", "ring@0.17.14", "security-framework@2.11.1", "serial2@0.2.31",
@@ -208,8 +239,46 @@ class MakeOlderRecipes(unittest.TestCase):
         pins = json.loads((self.repo / str(oldest["manifest_path"])).read_text())["release_rust_pins"]
         self.assertEqual(pins, {"rust-v0.10.0": "1.88.0", "rust-v0.5.0": "none"})
         # What the track refuses is reported, not given a recipe.
-        self.assertIn("rust-v0.117.0\trefused\t" + V8, result.stderr)
+        self.assertIn("rust-v0.143.0\trefused\t" + REFUSED, result.stderr)
         self.assertIn("rust-v0.11.0\tkept\t", result.stderr)
+
+    def test_a_patch_only_other_releases_take_does_not_change_a_recipe(self) -> None:
+        self.assertEqual(self.run_tool().returncode, 0)
+        before = {r["canary_ref"]: r["recipe_id"] for r in self.older()}
+        # The stand-in for V8 is only part of the recipe that replaces V8.
+        (self.repo / "patches/older/v8-stub/lib.rs").write_text("changed\n", encoding="utf-8")
+        (self.repo / "scripts/stub-v8-for-code-mode.py").write_text("changed\n", encoding="utf-8")
+        self.assertEqual(self.run_tool().returncode, 0)
+        after = {r["canary_ref"]: r["recipe_id"] for r in self.older()}
+        changed = sorted(ref for ref in before if before[ref] != after[ref])
+        self.assertEqual(changed, ["rust-v0.117.0"])
+        # The serial2 patch belongs to the releases that lock serial2.
+        (self.repo / "patches/older/serial2-ioctl-request-width.patch").write_text("changed\n")
+        self.assertEqual(self.run_tool().returncode, 0)
+        again = {r["canary_ref"]: r["recipe_id"] for r in self.older()}
+        self.assertEqual(sorted(ref for ref in after if after[ref] != again[ref]),
+                         ["rust-v0.116.0", "rust-v0.117.0", "rust-v0.30.0"])
+
+    def test_source_patches_named_by_a_selection_are_pinned_from_where_they_are(self) -> None:
+        with self.layouts.open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream, delimiter="\t"))
+        header = tuple(rows[0])
+        newest = next(row for row in rows if row["ref"] == "rust-v0.117.0")
+        newest["selection"] = newest["selection"].replace(
+            "source=none", "source=proxy-early.patch,auth.patch")
+        self.write_tsv(self.layouts, header, [tuple(row[name] for name in header) for row in rows])
+        self.assertEqual(self.run_tool().returncode, 0)
+        recipe = self.older()[0]
+        manifest = json.loads((self.repo / str(recipe["manifest_path"])).read_text(encoding="utf-8"))
+        pinned = {item["path"] for item in manifest["patches"]}
+        self.assertLessEqual({"patches/older/proxy-early.patch", "patches/latest/auth.patch"}, pinned)
+        self.assertEqual(manifest["patch_selection"]["source"], "proxy-early.patch,auth.patch")
+
+        newest["selection"] = newest["selection"].replace("auth.patch", "no-such.patch")
+        self.write_tsv(self.layouts, header, [tuple(row[name] for name in header) for row in rows])
+        missing = self.run_tool()
+        self.assertEqual(missing.returncode, 1)
+        self.assertIn("source patch 'no-such.patch' is in 0 patch directories", missing.stderr)
 
     def test_the_monitor_routes_with_the_generated_registry(self) -> None:
         self.assertEqual(self.run_tool().returncode, 0)
@@ -233,7 +302,9 @@ class MakeOlderRecipes(unittest.TestCase):
             self.assertEqual(routes[ref]["stage_script"], "scripts/stage-older-release.sh")
             self.assertEqual(routes[ref]["build_script"], "scripts/build-older-cross.sh")
         self.assertEqual(routes["rust-v0.11.0"]["recipe_id"], "family-02-test")
-        self.assertEqual(routes["rust-v0.117.0"]["recipe_id"], "latest-test")
+        self.assertEqual(routes["rust-v0.117.0"]["recipe_id"], by_canary["rust-v0.117.0"])
+        # A release the track refuses has no recipe of its own.
+        self.assertEqual(routes["rust-v0.143.0"]["route_status"], "recipe_scope_mismatch")
 
     def test_a_changed_input_gives_new_recipes_and_removes_the_old_ones(self) -> None:
         self.assertEqual(self.run_tool().returncode, 0)

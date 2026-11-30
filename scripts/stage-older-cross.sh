@@ -6,10 +6,11 @@
 # The Snow Leopard changes are the ones the latest track makes, expressed so
 # that they follow the release instead of one manifest layout:
 #
-# - ring, security-framework 2.11.1, mio and tokio (and serial2 and
-#   webbrowser where the release locks them) are copied from the downloaded
-#   registry at exactly the locked version, after their archives were checked
-#   against the checksums in the release's own lock, and patched there.
+# - ring, security-framework 2.11.1, mio and tokio (and serial2, webbrowser
+#   and an aws-lc-sys whose build script cannot cross-compile, where the
+#   release locks them) are copied from the downloaded registry at exactly
+#   the locked version, after their archives were checked against the
+#   checksums in the release's own lock, and patched there.
 # - The workspace manifest gets its [patch.crates-io] entries from
 #   patch-local-crates.py, which proves it changed nothing else.
 # - Source patches are chosen by what the release's tree contains.
@@ -104,9 +105,24 @@ if [[ -z "$mio_version" || -z "$tokio_version" ]]; then
     exit 1
 fi
 
+# Before 0.39 the build script of aws-lc-sys links and runs a test program
+# even in a cross build, which fails here. The kit has the fix 0.39 made for
+# the one such version these releases lock.
+aws_lc_sys_version=$(single_version aws-lc-sys)
+aws_lc_sys_patched=
+if [[ -n "$aws_lc_sys_version" &&
+      "$(printf '%s\n0.39.0\n' "$aws_lc_sys_version" | sort -V | head -n 1)" != 0.39.0 ]]; then
+    if [[ "$aws_lc_sys_version" != 0.37.0 ]]; then
+        echo "unsupported: $CODEX_TAG locks aws-lc-sys $aws_lc_sys_version, whose build script cannot cross-compile and has no patch here" >&2
+        exit 1
+    fi
+    aws_lc_sys_patched=$aws_lc_sys_version
+fi
+
 local_crates=(ring security-framework mio tokio)
 [[ -n "$serial2_version" ]] && local_crates+=(serial2)
 [[ -n "$webbrowser_version" ]] && local_crates+=(webbrowser)
+[[ -n "$aws_lc_sys_patched" ]] && local_crates+=(aws-lc-sys)
 
 # Source patches, chosen by what the tree contains. Each entry is a patch
 # file below patches/; a release that needs none stages with none.
@@ -122,24 +138,58 @@ select_source_patches() {
         return 1
     fi
     # From 0.117 to 0.146 codex-core links V8 through codex-code-mode, and V8
-    # has no 32-bit macOS build. That needs a change of its own, which this
-    # track does not have. Later releases keep V8 in a separate host binary.
+    # has no 32-bit macOS build. The code that drives it is taken out and the
+    # crate replaced by a stand-in, when stub-v8-for-code-mode.py finds the
+    # release the way its rule expects. Later releases keep V8 in a separate
+    # host binary and need none of this.
+    v8_version=
     if grep -Eq '^v8[[:space:]]*=' <<< "$code_mode_manifest"; then
-        echo "unsupported: the CLI of $CODEX_TAG links V8 through codex-code-mode, and V8 has no 32-bit macOS build" >&2
-        return 1
+        local v8_report
+        v8_version=$(single_version v8)
+        if [[ -z "$v8_version" ]]; then
+            echo "unsupported: codex-code-mode of $CODEX_TAG depends on V8, but no v8 crate is locked" >&2
+            return 1
+        fi
+        if ! v8_report=$(python3 "$script_root/scripts/stub-v8-for-code-mode.py" check \
+                --repository "$codex_root" --commit "$CODEX_COMMIT" 2>&1); then
+            echo "unsupported: the CLI of $CODEX_TAG links V8, which has no 32-bit macOS build, and it cannot be taken out: ${v8_report#stub-v8-for-code-mode: }" >&2
+            return 1
+        fi
     fi
     # From 0.143 the HTTP client reads the system proxy settings through
     # APIs newer than Mac OS X 10.6 and builds its TLS clients itself. The
-    # latest track patches that source from 0.149 on; here are the same
-    # changes for the file as it was before, with the patches of the latest
-    # track that already fit.
+    # latest track patches that source from 0.149 on; these are the same
+    # changes for the three ways the code was arranged before.
     if tree_has http-client/src/outbound_proxy/macos.rs; then
+        local login_client rustls_auth autorelease_pool
+        login_client=$(tree_file login/src/auth/default_client.rs || true)
+        if tree_has http-client/src/client_builder.rs; then
+            # 0.146 to 0.148: as from 0.149, apart from the proxy source.
+            rustls_auth="$latest_patches/codex-snow-leopard-rustls-auth.patch"
+            autorelease_pool="$older_patches/codex-macos-autorelease-pool-early.patch"
+        else
+            # 0.143 to 0.145: the proxy factory builds every client.
+            autorelease_pool="$older_patches/codex-macos-autorelease-pool-factory.patch"
+            if grep -q 'fn create_raw_auth_client' <<< "$login_client"; then
+                rustls_auth="$older_patches/codex-snow-leopard-rustls-auth-factory.patch"
+            else
+                rustls_auth="$older_patches/codex-snow-leopard-rustls-auth-login-builder.patch"
+            fi
+        fi
         source_patches=(
             "$older_patches/codex-snow-leopard-api-proxy-only-early.patch"
-            "$latest_patches/codex-snow-leopard-rustls-auth.patch"
-            "$older_patches/codex-macos-autorelease-pool-early.patch"
-            "$latest_patches/codex-disable-code-mode-host-i686-macos.patch"
+            "$rustls_auth"
+            "$autorelease_pool"
         )
+        # The helper process that runs code mode cannot exist on this target.
+        # Where a release turns it on by default, that default is turned off.
+        if awk '
+                /id: Feature::CodeModeHost,/ { spec = NR }
+                spec && NR <= spec + 4 && /default_enabled: true,/ { found = 1 }
+                END { exit !found }
+            ' <<< "$(tree_file features/src/lib.rs || true)"; then
+            source_patches+=("$latest_patches/codex-disable-code-mode-host-i686-macos.patch")
+        fi
     fi
     verify_source_patches
 }
@@ -162,12 +212,17 @@ verify_source_patches() {
     rm -f -- "$index"
 }
 select_source_patches
+if [[ -n "$v8_version" ]]; then
+    local_crates+=(v8)
+fi
 
 if [[ "$mode" == "--print-selection" ]]; then
     printf 'mio=%s\n' "$mio_version"
     printf 'tokio=%s\n' "$tokio_version"
     printf 'serial2=%s\n' "${serial2_version:-none}"
     printf 'webbrowser=%s\n' "${webbrowser_version:-none}"
+    printf 'aws-lc-sys=%s\n' "${aws_lc_sys_patched:-none}"
+    printf 'v8=%s\n' "${v8_version:-none}"
     if [[ ${#source_patches[@]} -eq 0 ]]; then
         printf 'source=none\n'
     else
@@ -258,6 +313,16 @@ if [[ -n "$webbrowser_version" ]]; then
         # for the browser to stay in the background.
         cp -- "$older_patches/webbrowser-open-command.rs" "$codex_rs/patches/webbrowser/src/macos.rs"
     fi
+fi
+
+if [[ -n "$aws_lc_sys_patched" ]]; then
+    stage_crate aws-lc-sys "$aws_lc_sys_patched"
+    apply_crate_patch aws-lc-sys "$older_patches/aws-lc-sys-skip-memcmp-check-when-cross.patch"
+fi
+if [[ -n "$v8_version" ]]; then
+    stage_crate v8 "$v8_version"
+    python3 "$script_root/scripts/stub-v8-for-code-mode.py" apply \
+        --repository "$codex_root" --commit "$CODEX_COMMIT" --v8-crate "$codex_rs/patches/v8"
 fi
 
 for source_patch in "${source_patches[@]}"; do

@@ -122,8 +122,7 @@ diff --git a/codex-rs/http-client/src/custom_ca.rs b/codex-rs/http-client/src/cu
 diff --git a/codex-rs/http-client/src/client_builder.rs b/codex-rs/http-client/src/client_builder.rs
 --- a/codex-rs/http-client/src/client_builder.rs
 +++ b/codex-rs/http-client/src/client_builder.rs
-@@ -17,6 +17,8 @@ use crate::OutboundProxyRoute;
- use crate::chatgpt_cloudflare_cookies::ChatGptCookieStore;
+@@ -18,5 +18,7 @@ use crate::OutboundProxyRoute;
  use crate::client::RequestLogging;
 +use crate::custom_ca::build_reqwest_client_in_autorelease_pool;
  use crate::custom_ca::build_reqwest_client_with_custom_ca;
@@ -131,9 +130,7 @@ diff --git a/codex-rs/http-client/src/client_builder.rs b/codex-rs/http-client/s
  use crate::with_chatgpt_cloudflare_cookie_store;
  
  /// Configures an [`HttpClient`] without exposing the underlying HTTP implementation.
-@@ -246,8 +248,9 @@ impl HttpClientBuilder {
-                     "HTTP client fell back to system root certificates"
-                 );
+@@ -248,6 +250,7 @@ impl HttpClientBuilder {
                  tracing::warn!(error = %error, "failed to build HTTP client with custom CA");
 -                self.reqwest_builder(proxy_routing)
 -                    .build()

@@ -1,0 +1,15 @@
+diff --git a/builder/cc_builder.rs b/builder/cc_builder.rs
+--- a/builder/cc_builder.rs
++++ b/builder/cc_builder.rs
+@@ -651,6 +651,11 @@
+     // This should be kept in alignment with the same check performed by the CMake build.
+     // See: https://github.com/search?q=repo%3Aaws%2Faws-lc%20check_run&type=code
+     fn memcmp_check(&self) {
++        // Snow Leopard backport of the fix aws-lc-sys made in 0.39: this check
++        // links and runs a test program, and a cross build can do neither.
++        if cargo_env("HOST") != target() {
++            return;
++        }
+         let basename = "memcmp_invalid_stripped_check";
+         let exec_path = out_dir().join(basename);
+         let memcmp_build = cc::Build::default();

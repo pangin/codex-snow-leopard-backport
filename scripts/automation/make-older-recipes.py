@@ -11,9 +11,10 @@ is compiled with the track's one patched Rust, whatever it pins itself.
 A release that another reviewed recipe already lists keeps that recipe. A
 release the track refuses gets none and stays in review.
 
-Each recipe pins every script and patch by digest. Changing any of them
-changes the recipe, and a recipe needs its own physical canary before the
-monitor builds with it.
+Each recipe pins by digest the scripts of the track and the patches its own
+releases are staged with, and nothing else: a patch that only other releases
+take does not belong to it. Changing a pinned file changes the recipe, and a
+recipe needs its own physical canary before the monitor builds with it.
 """
 
 from __future__ import annotations
@@ -45,20 +46,31 @@ SCRIPTS = (
 # scripts/memory-governor.py is deliberately not listed; see make-latest-recipes.py.
 STAGE_SCRIPT = "scripts/stage-older-release.sh"
 BUILD_SCRIPT = "scripts/build-older-cross.sh"
+# What every release of the track is staged and built with.
 PATCH_FILES = (
     "compat/acl_permset_mask.c",
     "compat/at_family.c",
     "compat/codex_sl_compat.h",
     "compat/getentropy.c",
-    "patches/latest/codex-disable-code-mode-host-i686-macos.patch",
-    "patches/latest/codex-snow-leopard-rustls-auth.patch",
     "patches/latest/mio-fdupfd-snow-leopard.patch",
     "patches/latest/ring-i686-apple-darwin.patch",
     "patches/latest/tokio-fdupfd-snow-leopard.patch",
-    "patches/latest/webbrowser/src/macos.rs",
     "patches/security-framework/src/secure_transport.rs",
 )
-PATCH_TREE = "patches/older"
+# What a release takes in addition when staging replaces one more crate.
+# Which of the two webbrowser sources is used depends on the crate itself.
+CRATE_INPUTS = {
+    "serial2": ("patches/older/serial2-ioctl-request-width.patch",),
+    "webbrowser": (
+        "patches/latest/webbrowser/src/macos.rs",
+        "patches/older/webbrowser-open-command.rs",
+    ),
+    "aws-lc-sys": ("patches/older/aws-lc-sys-skip-memcmp-check-when-cross.patch",),
+    "v8": ("patches/older/v8-stub/lib.rs",),
+}
+CRATE_SCRIPTS = {"v8": ("scripts/stub-v8-for-code-mode.py",)}
+# Where a source patch named in a selection is kept.
+SOURCE_PATCH_DIRECTORIES = ("patches/older", "patches/latest")
 # The one patched compiler of this track: the release it is, the upstream
 # commit it was built from and the patch that was applied to it.
 RUST = "1.95.0"
@@ -114,7 +126,30 @@ def packages(row: dict[str, str], selection: dict[str, str]) -> list[str]:
         if not chosen or chosen == "none" or chosen != row[name]:
             raise RecipeError(f"{ref}: {name} is locked at {row[name]!r}, staging selected {chosen!r}")
         locked[name] = chosen
+    # Where the CLI links V8, the crate is replaced by the kit's stand-in, and
+    # an aws-lc-sys that cannot cross-compile by a patched copy.
+    for name in ("aws-lc-sys", "v8"):
+        if selection.get(name, "none") != "none":
+            locked[name] = selection[name]
     return [f"{name}@{locked[name]}" for name in sorted(locked)]
+
+
+def inputs(root: Path, selection: dict[str, str]) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """The scripts and patches one selection is staged and built with."""
+    scripts, patches = list(SCRIPTS), list(PATCH_FILES)
+    for crate in sorted(CRATE_INPUTS):
+        if selection.get(crate, "none") != "none":
+            patches += CRATE_INPUTS[crate]
+            scripts += CRATE_SCRIPTS.get(crate, ())
+    for name in selection.get("source", "none").split(","):
+        if name == "none":
+            continue
+        found = [f"{directory}/{name}" for directory in SOURCE_PATCH_DIRECTORIES
+                 if (root / directory / name).is_file()]
+        if len(found) != 1 or "/" in name:
+            raise RecipeError(f"source patch {name!r} is in {len(found)} patch directories")
+        patches += found
+    return hashed(root, scripts), hashed(root, patches)
 
 
 def build(args: argparse.Namespace) -> tuple[list[dict[str, object]], list[str]]:
@@ -133,16 +168,6 @@ def build(args: argparse.Namespace) -> tuple[list[dict[str, object]], list[str]]
         if not str(recipe["recipe_id"]).startswith(PREFIX)
         for ref in recipe.get("supported_refs", [])
     }
-    scripts = hashed(root, list(SCRIPTS))
-    patches = hashed(
-        root,
-        list(PATCH_FILES)
-        + [
-            path.relative_to(root).as_posix()
-            for path in sorted((root / PATCH_TREE).rglob("*"))
-            if path.is_file()
-        ],
-    )
 
     groups: dict[tuple[str, ...], list[dict[str, str]]] = {}
     skipped: list[str] = []
@@ -174,6 +199,8 @@ def build(args: argparse.Namespace) -> tuple[list[dict[str, object]], list[str]]
         canary_release = classified[canary["ref"]]
         family_id = families[signature]
         refs = sorted(row["ref"] for row in rows)
+        chosen = dict(item.split("=", 1) for item in selection.split(";") if item)
+        scripts, patches = inputs(root, chosen)
         manifest: dict[str, object] = {
             "schema": SCHEMA,
             "recipe_id": "",
@@ -194,7 +221,7 @@ def build(args: argparse.Namespace) -> tuple[list[dict[str, object]], list[str]]
                 "compiler_patch_sha256": sha256(root / COMPILER_PATCH),
             },
             "release_rust_pins": {row["ref"]: row["rust_pin"] or "none" for row in rows},
-            "patch_selection": dict(item.split("=", 1) for item in selection.split(";") if item),
+            "patch_selection": chosen,
             "scripts": scripts,
             "patches": patches,
             "patched_packages": package_list.split(","),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import os
 from pathlib import Path
 import re
@@ -19,6 +20,7 @@ STAGE = ROOT / "scripts" / "stage-older-cross.sh"
 SURVEY = ROOT / "scripts" / "survey-older-stageability.sh"
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 CRATE_PATCHES = {
+    "aws-lc-sys": ROOT / "patches/older/aws-lc-sys-skip-memcmp-check-when-cross.patch",
     "ring": ROOT / "patches/latest/ring-i686-apple-darwin.patch",
     "mio": ROOT / "patches/latest/mio-fdupfd-snow-leopard.patch",
     "tokio": ROOT / "patches/latest/tokio-fdupfd-snow-leopard.patch",
@@ -60,6 +62,17 @@ def preimage(*patches: Path) -> dict[str, str]:
             lines.extend(old)
         files[name] = "\n".join(lines) + "\n"
     return files
+
+
+def v8_fixture():
+    """The sample runtime module of the V8 stand-in's own tests."""
+    spec = importlib.util.spec_from_file_location(
+        "stub_v8_fixture", Path(__file__).with_name("test_stub_v8_for_code_mode.py")
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 class OlderTrackStage(unittest.TestCase):
@@ -202,13 +215,38 @@ class OlderTrackStage(unittest.TestCase):
         removed = [line for line in latest.decode().splitlines() if line not in older.splitlines()]
         self.assertEqual(removed, ["    if options.dont_switch {", '        command.arg("-g");'])
 
+    def test_an_aws_lc_sys_that_cannot_cross_compile_gets_its_fix(self) -> None:
+        commit = self.release(self.FULL | {"aws-lc-sys": "0.37.0"})
+        selection = self.stage(commit, "--print-selection")
+        self.assertEqual(selection.returncode, 0, selection.stderr)
+        self.assertIn("aws-lc-sys=0.37.0", selection.stdout.split())
+        self.assertEqual(self.stage(commit).returncode, 0)
+        rs = self.checkout / "codex-rs"
+        builder = (rs / "patches/aws-lc-sys/builder/cc_builder.rs").read_text(encoding="utf-8")
+        self.assertIn('if cargo_env("HOST") != target() {\n            return;', builder)
+        manifest = tomllib.loads((rs / "Cargo.toml").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["patch"]["crates-io"]["aws-lc-sys"], {"path": "patches/aws-lc-sys"})
+
+        # From 0.39 the crate skips the check itself and stays as locked.
+        for version in ("0.39.0", "0.45.0"):
+            with self.subTest(version):
+                commit = self.release(self.FULL | {"aws-lc-sys": version})
+                selection = self.stage(commit, "--print-selection")
+                self.assertEqual(selection.returncode, 0, selection.stderr)
+                self.assertIn("aws-lc-sys=none", selection.stdout.split())
+        # Another old version has no fix here and is not guessed at.
+        refused = self.stage(self.release(self.FULL | {"aws-lc-sys": "0.36.0"}), "--print-selection")
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("locks aws-lc-sys 0.36.0, whose build script cannot cross-compile", refused.stderr)
+
     def test_a_release_without_the_optional_crates_gets_only_the_four(self) -> None:
         commit = self.release(self.EARLY)
         selection = self.stage(commit, "--print-selection")
         self.assertEqual(selection.returncode, 0, selection.stderr)
         self.assertEqual(
             selection.stdout.split(),
-            ["mio=1.0.4", "tokio=1.46.1", "serial2=none", "webbrowser=none", "source=none"],
+            ["mio=1.0.4", "tokio=1.46.1", "serial2=none", "webbrowser=none", "aws-lc-sys=none",
+             "v8=none", "source=none"],
         )
         self.assertEqual(self.stage(commit).returncode, 0)
         self.assertEqual(
@@ -241,25 +279,62 @@ class OlderTrackStage(unittest.TestCase):
         self.assertEqual(header.split("\t")[:3], ["ref", "commit", "rust_pin"])
         self.assertEqual(first.split("\t")[:2], ["rust-v0.9.0", old])
         self.assertEqual(first.split("\t")[9:11],
-                         ["mio=1.0.4;tokio=1.46.1;serial2=none;webbrowser=none;source=none", "ok"])
+                         ["mio=1.0.4;tokio=1.46.1;serial2=none;webbrowser=none;aws-lc-sys=none;v8=none;"
+                          "source=none", "ok"])
         self.assertEqual(second.split("\t")[4], "2.11.1,3.5.1")
         self.assertIn("serial2=0.2.31;webbrowser=1.0.5", second.split("\t")[9])
 
-    def test_refuses_a_release_whose_cli_links_v8(self) -> None:
-        commit = self.release(
-            self.FULL, extra={"code-mode/Cargo.toml": '[dependencies]\nv8 = { workspace = true }\n'}
+    def v8_release(self, runtime: str | None = None) -> str:
+        """A release whose CLI links V8 through codex-code-mode."""
+        fixture = v8_fixture()
+        return self.release(
+            self.FULL | {"v8": "146.4.0"},
+            extra={
+                "code-mode/Cargo.toml": '[dependencies]\nv8 = { workspace = true }\n',
+                "code-mode/src/runtime/mod.rs": fixture.RUNTIME if runtime is None else runtime,
+                "code-mode/src/runtime/callbacks.rs": "fn call(scope: &mut v8::PinScope) {}\n",
+                "code-mode/src/runtime/globals.rs": "fn install(scope: &mut v8::PinScope) {}\n",
+                "code-mode/src/runtime/value.rs": "fn json_to_v8(scope: &mut v8::PinScope) {}\n",
+                "code-mode/src/service.rs": fixture.SERVICE,
+            },
         )
+
+    def test_a_cli_that_links_v8_gets_the_stand_in(self) -> None:
+        commit = self.v8_release()
+        selection = self.stage(commit, "--print-selection")
+        self.assertEqual(selection.returncode, 0, selection.stderr)
+        self.assertIn("v8=146.4.0", selection.stdout.split())
+
+        result = self.stage(commit)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rs = self.checkout / "codex-rs"
+        # The crate is the kit's stand-in under the locked version.
+        self.assertEqual((rs / "patches/v8/src/lib.rs").read_bytes(),
+                         (ROOT / "patches/older/v8-stub/lib.rs").read_bytes())
+        self.assertIn('version = "146.4.0"', (rs / "patches/v8/Cargo.toml").read_text(encoding="utf-8"))
+        manifest = tomllib.loads((rs / "Cargo.toml").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["patch"]["crates-io"]["v8"], {"path": "patches/v8"})
+        runtime = (rs / "code-mode/src/runtime/mod.rs").read_text(encoding="utf-8")
+        self.assertIn("code mode is unavailable in this build", runtime)
+        self.assertNotIn("v8::Isolate::new", runtime)
+
+    def test_refuses_a_cli_whose_v8_cannot_be_taken_out(self) -> None:
+        commit = self.v8_release(runtime="pub(crate) fn start() {}\n")
         for arguments in (("--print-selection",), ()):
             result = self.stage(commit, *arguments)
             self.assertEqual(result.returncode, 1)
-            self.assertIn("links V8 through codex-code-mode", result.stderr)
+            self.assertIn("links V8, which has no 32-bit macOS build, and it cannot be taken out: ",
+                          result.stderr)
+            self.assertIn("declares spawn_runtime 0 times", result.stderr)
         self.assertFalse((self.checkout / "codex-rs/patches").exists())
-        # Once V8 lives in a helper of its own, the CLI is stageable again.
+        # Once V8 lives in a helper of its own, the CLI needs none of this.
         commit = self.release(
             self.FULL, extra={"code-mode/Cargo.toml": "[dependencies]\nserde = \"1\"\n",
                               "code-mode-runtime/Cargo.toml": "[dependencies]\nv8 = \"150\"\n"},
         )
-        self.assertEqual(self.stage(commit, "--print-selection").returncode, 0)
+        selection = self.stage(commit, "--print-selection")
+        self.assertEqual(selection.returncode, 0, selection.stderr)
+        self.assertIn("v8=none", selection.stdout.split())
 
     PROXY_ERA = (
         ROOT / "patches/older/codex-snow-leopard-api-proxy-only-early.patch",
@@ -296,6 +371,58 @@ class OlderTrackStage(unittest.TestCase):
                       (rs / "login/src/auth/default_client.rs").read_text(encoding="utf-8"))
         self.assertIn('default_enabled: !cfg!(all(target_os = "macos", target_arch = "x86"))',
                       (rs / "features/src/lib.rs").read_text(encoding="utf-8"))
+
+    def test_the_releases_whose_proxy_factory_builds_the_clients_get_their_own_patches(self) -> None:
+        older = ROOT / "patches/older"
+        api = older / "codex-snow-leopard-api-proxy-only-early.patch"
+        pool = older / "codex-macos-autorelease-pool-factory.patch"
+        disable = ROOT / "patches/latest/codex-disable-code-mode-host-i686-macos.patch"
+        # 0.145: the factory builds the auth client. 0.143 and 0.144: the
+        # login crate hands the factory a builder.
+        layouts = {
+            "the factory builds the auth client": older / "codex-snow-leopard-rustls-auth-factory.patch",
+            "login hands over a builder": older / "codex-snow-leopard-rustls-auth-login-builder.patch",
+        }
+        for label, auth in layouts.items():
+            with self.subTest(label):
+                patches = (api, auth, pool, disable)
+                sources = {name[len("codex-rs/"):]: text for name, text in preimage(*patches).items()}
+                self.assertNotIn("http-client/src/client_builder.rs", sources)
+                if auth.name.endswith("-factory.patch"):
+                    # The function the factory layout is recognised by lies
+                    # above the lines its patch quotes.
+                    login_source = sources["login/src/auth/default_client.rs"]
+                    sources["login/src/auth/default_client.rs"] = login_source.replace(
+                        "// filler", "// pub(crate) fn create_raw_auth_client(", 1
+                    )
+                commit = self.release(self.FULL, extra=sources)
+                selection = self.stage(commit, "--print-selection")
+                self.assertEqual(selection.returncode, 0, selection.stderr)
+                self.assertEqual(selection.stdout.split()[-1],
+                                 "source=" + ",".join(patch.name for patch in patches))
+                result = self.stage(commit)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                login = (self.checkout / "codex-rs/login/src/auth/default_client.rs").read_text()
+                self.assertTrue("use_rustls_tls()" in login or "build_rustls_client" in login)
+                self.git("reset", "-q", "--hard")
+                self.git("clean", "-qfd")
+
+    def test_the_code_mode_helper_is_only_turned_off_where_it_is_on(self) -> None:
+        sources = self.proxy_era_sources()
+        # 0.143 still ships the helper switched off, so there is nothing to change.
+        sources["features/src/lib.rs"] = (
+            "    FeatureSpec {\n        id: Feature::CodeModeHost,\n        key: \"code_mode_host\",\n"
+            "        stage: Stage::UnderDevelopment,\n        default_enabled: false,\n    },\n"
+            "    FeatureSpec {\n        id: Feature::CodeModeOnly,\n        key: \"code_mode_only\",\n"
+            "        stage: Stage::UnderDevelopment,\n        default_enabled: true,\n    },\n"
+        )
+        commit = self.release(self.FULL, extra=sources)
+        selection = self.stage(commit, "--print-selection")
+        self.assertEqual(selection.returncode, 0, selection.stderr)
+        self.assertEqual(
+            selection.stdout.split()[-1],
+            "source=" + ",".join(patch.name for patch in self.PROXY_ERA[:3]),
+        )
 
     def test_refuses_a_proxy_source_its_patches_do_not_fit(self) -> None:
         sources = self.proxy_era_sources()
