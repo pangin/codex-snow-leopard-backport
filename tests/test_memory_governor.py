@@ -109,6 +109,46 @@ class MemoryGovernor(unittest.TestCase):
         # Once the large one is gone the small ones run side by side again.
         self.assertLess(abs(finished[3][1] - finished[2][1]), 1.0)
 
+    def test_never_stops_a_compiler_on_its_way_to_becoming_the_linker(self) -> None:
+        # rustc starts the linker by forking: for an instant the child is a
+        # second "rustc" as large as its parent. Stopped then, it would be
+        # the linker, stopped for good, and the build would never end.
+        linking = self.root / "rustc-that-links"
+        linking.mkdir()
+        compiler = linking / "rustc"
+        compiler.write_text(
+            f"#!{sys.executable}\n"
+            + textwrap.dedent(
+                """\
+                import os, sys, time
+                block = bytearray(60 << 20)
+                for offset in range(0, len(block), 4096):
+                    block[offset] = 1
+                time.sleep(0.5)
+                child = os.fork()
+                if child == 0:
+                    time.sleep(1.0)  # still called rustc, still holding the pages
+                    os.execvp("sleep", ["sleep", "1"])
+                os.waitpid(child, 0)
+                open(sys.argv[1], "w").write("linked\\n")
+                """
+            ),
+            encoding="utf-8",
+        )
+        compiler.chmod(0o755)
+        done = self.root / "linked"
+        # The shell stays the parent, as Cargo is of a real compiler.
+        try:
+            result = self.govern(
+                "--limit-bytes", str(200 * MIB), "--large", "0.15", "--",
+                "bash", "-c", f'"{compiler}" "{done}"; exit $?', timeout=30,
+            )
+        except subprocess.TimeoutExpired:
+            self.fail("the build hung: the child was stopped and never resumed")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(done.read_text(encoding="utf-8"), "linked\n")
+        self.assertNotIn("paused", result.stderr)
+
     def test_leaves_a_build_alone_below_the_mark(self) -> None:
         result = self.govern(
             "--limit-bytes", str(4096 * MIB), *self.build_command(8, 0.5)

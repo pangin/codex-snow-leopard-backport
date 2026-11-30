@@ -131,11 +131,22 @@ def govern(command: list[str], args: argparse.Namespace) -> int:
         while child.poll() is None:
             time.sleep(args.interval)
             tree = descendants(child.pid)
+            names = {process.pid: process.name for process in tree}
+            # A compiler's own child is the same program for an instant
+            # between fork and exec, on its way to becoming the linker.
+            # Stopped there it would stay stopped under its new name, and
+            # the build would hang; only compilers Cargo started are governed.
             compilers = sorted(
-                (process for process in tree if process.name == args.name),
+                (
+                    process
+                    for process in tree
+                    if process.name == args.name and names.get(process.parent) != args.name
+                ),
                 key=lambda process: process.started,
             )
-            alive = {process.pid: process.started for process in compilers}
+            # A paused process is forgotten only once it is really gone,
+            # whatever it is called by then.
+            alive = {process.pid: process.started for process in tree}
             for pid, started in list(paused.items()):
                 if alive.get(pid) != started:
                     del paused[pid]
