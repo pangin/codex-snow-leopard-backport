@@ -1,0 +1,116 @@
+diff --git a/codex-rs/Cargo.toml b/codex-rs/Cargo.toml
+--- a/codex-rs/Cargo.toml
++++ b/codex-rs/Cargo.toml
+@@ -298,4 +298,4 @@ codex-utils-string = { path = "utils/string" }
+ codex-utils-template = { path = "utils/template" }
+-codex-user-verification = { path = "user-verification" }
++codex-user-verification = { path = "user-verification", default-features = false }
+ codex-v8-poc = { path = "v8-poc" }
+ codex-workload-identity = { path = "workload-identity" }
+diff --git a/codex-rs/user-verification/Cargo.toml b/codex-rs/user-verification/Cargo.toml
+--- a/codex-rs/user-verification/Cargo.toml
++++ b/codex-rs/user-verification/Cargo.toml
+@@ -5,7 +5,19 @@ edition.workspace = true
+ license.workspace = true
+ 
+ [lints]
+ workspace = true
++
++[features]
++default = ["native-macos"]
++native-macos = [
++    "dep:core-foundation",
++    "dep:dirs",
++    "dep:objc2",
++    "dep:objc2-foundation",
++    "dep:objc2-local-authentication",
++    "dep:security-framework",
++    "dep:security-framework-sys",
++]
+ 
+ [dependencies]
+ base64 = { workspace = true }
+@@ -14,13 +26,13 @@ thiserror = { workspace = true }
+ tracing = { workspace = true }
+ 
+ [target.'cfg(target_os = "macos")'.dependencies]
+-core-foundation = "0.10"
+-dirs = { workspace = true }
+-objc2 = "0.6.3"
+-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
+-objc2-local-authentication = { version = "0.3.2", default-features = false, features = ["std", "LAContext", "LABiometryType"] }
+-security-framework = { version = "3.5", features = ["OSX_10_15"] }
+-security-framework-sys = "2.15"
++core-foundation = { version = "0.10", optional = true }
++dirs = { workspace = true, optional = true }
++objc2 = { version = "0.6.3", optional = true }
++objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"], optional = true }
++objc2-local-authentication = { version = "0.3.2", default-features = false, features = ["std", "LAContext", "LABiometryType"], optional = true }
++security-framework = { version = "3.5", features = ["OSX_10_15"], optional = true }
++security-framework-sys = { version = "2.15", optional = true }
+ 
+ [dev-dependencies]
+ p256 = { version = "0.13", features = ["ecdsa"] }
+diff --git a/codex-rs/user-verification/src/lib.rs b/codex-rs/user-verification/src/lib.rs
+--- a/codex-rs/user-verification/src/lib.rs
++++ b/codex-rs/user-verification/src/lib.rs
+@@ -12,3 +12,3 @@ mod native_operation;
+ mod platform_macos;
+-#[cfg(not(target_os = "macos"))]
++#[cfg(any(not(target_os = "macos"), not(feature = "native-macos")))]
+ mod unsupported;
+@@ -47,17 +47,17 @@ pub trait UserVerificationProvider: Send + Sync {
+ 
+ /// Reports whether this build contains a native provider, independently of local readiness.
+ pub fn platform_supported() -> bool {
+-    cfg!(target_os = "macos")
++    cfg!(all(target_os = "macos", feature = "native-macos"))
+ }
+ 
+ /// Probes biometric hardware without reading credentials, prompting, or checking enrollment.
+ /// This performs local OS work; async callers should run it off their executor during setup.
+ pub fn device_supported() -> bool {
+-    #[cfg(target_os = "macos")]
++    #[cfg(all(target_os = "macos", feature = "native-macos"))]
+     {
+         platform_macos::device_supported()
+     }
+-    #[cfg(not(target_os = "macos"))]
++    #[cfg(any(not(target_os = "macos"), not(feature = "native-macos")))]
+     {
+         false
+     }
+@@ -64,11 +64,11 @@ pub fn device_supported() -> bool {
+ pub fn platform_provider(
+     namespace: UserVerificationKeyNamespace,
+ ) -> Arc<dyn UserVerificationProvider> {
+-    #[cfg(target_os = "macos")]
++    #[cfg(all(target_os = "macos", feature = "native-macos"))]
+     {
+         Arc::new(platform_macos::NativeProvider { namespace })
+     }
+-    #[cfg(not(target_os = "macos"))]
++    #[cfg(any(not(target_os = "macos"), not(feature = "native-macos")))]
+     {
+         let _ = namespace.label;
+         Arc::new(unsupported::UnsupportedProvider)
+diff --git a/codex-rs/user-verification/src/platform_macos.rs b/codex-rs/user-verification/src/platform_macos.rs
+--- a/codex-rs/user-verification/src/platform_macos.rs
++++ b/codex-rs/user-verification/src/platform_macos.rs
+@@ -1,12 +1,12 @@
+ //! macOS Security and LocalAuthentication integration.
+ 
+ mod error;
+-#[cfg(target_os = "macos")]
++#[cfg(all(target_os = "macos", feature = "native-macos"))]
+ mod key_protection;
+-#[cfg(target_os = "macos")]
++#[cfg(all(target_os = "macos", feature = "native-macos"))]
+ mod provider;
+ 
+-#[cfg(target_os = "macos")]
++#[cfg(all(target_os = "macos", feature = "native-macos"))]
+ pub(crate) use provider::NativeProvider;
+-#[cfg(target_os = "macos")]
++#[cfg(all(target_os = "macos", feature = "native-macos"))]
+ pub(crate) use provider::device_supported;

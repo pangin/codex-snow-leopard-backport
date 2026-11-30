@@ -1,0 +1,139 @@
+diff --git a/compiler/rustc_target/src/spec/base/apple/mod.rs b/compiler/rustc_target/src/spec/base/apple/mod.rs
+index 542c5e27..f6f2d512 100644
+--- a/compiler/rustc_target/src/spec/base/apple/mod.rs
++++ b/compiler/rustc_target/src/spec/base/apple/mod.rs
+@@ -303,7 +303,10 @@ pub fn os_minimum_deployment_target(os: &Os) -> Self {
+         // $ rustc --print deployment-target
+         // ```
+         let (major, minor, patch) = match os {
+-            Os::MacOs => (10, 12, 0),
++            // This backport compiler intentionally supports the legacy i686
++            // Snow Leopard target. Target-specific defaults can still raise
++            // the deployment version for newer Apple architectures.
++            Os::MacOs => (10, 6, 0),
+             Os::IOs => (10, 0, 0),
+             Os::TvOs => (10, 0, 0),
+             Os::WatchOs => (5, 0, 0),
+@@ -324,6 +327,10 @@ pub fn os_minimum_deployment_target(os: &Os) -> Self {
+     /// <https://github.com/llvm/llvm-project/blob/llvmorg-21.1.3/llvm/lib/TargetParser/Triple.cpp#L2140-L2175>
+     pub fn minimum_deployment_target(target: &Target) -> Self {
+         let (major, minor, patch) = match (&target.os, &target.arch, &target.env) {
++            // Backport target: the 32-bit Intel Mac build is explicitly linked
++            // against the Mac OS X 10.6 SDK and supplies newer libc entry points
++            // through the codex Snow Leopard compatibility archive.
++            (Os::MacOs, crate::spec::Arch::X86, _) => (10, 6, 0),
+             (Os::MacOs, crate::spec::Arch::AArch64, _) => (11, 0, 0),
+             (Os::IOs, crate::spec::Arch::AArch64, Env::MacAbi) => (14, 0, 0),
+             (Os::IOs, crate::spec::Arch::AArch64, Env::Sim) => (14, 0, 0),
+diff --git a/compiler/rustc_target/src/spec/targets/i686_apple_darwin.rs b/compiler/rustc_target/src/spec/targets/i686_apple_darwin.rs
+index 1c348192..66f5502a 100644
+--- a/compiler/rustc_target/src/spec/targets/i686_apple_darwin.rs
++++ b/compiler/rustc_target/src/spec/targets/i686_apple_darwin.rs
+@@ -6,7 +6,7 @@ pub(crate) fn target() -> Target {
+     Target {
+         llvm_target,
+         metadata: TargetMetadata {
+-            description: Some("x86 Apple macOS (10.12+, Sierra+)".into()),
++            description: Some("x86 Apple Mac OS X (10.6+, Snow Leopard+)".into()),
+             tier: Some(3),
+             host_tools: Some(true),
+             std: Some(true),
+@@ -16,6 +16,17 @@ pub(crate) fn target() -> Target {
+             i128:128-f64:32:64-f80:128-n8:16:32-S128"
+             .into(),
+         arch,
+-        options: TargetOptions { mcount: "\u{1}mcount".into(), max_atomic_width: Some(64), ..opts },
++        options: TargetOptions {
++            // MacBook1,1 uses Yonah. Penryn would allow instructions that the
++            // target CPU cannot execute.
++            cpu: "yonah".into(),
++            // Native Mach-O TLS was introduced after Snow Leopard. Force the
++            // standard library to use its pthread-key fallback instead.
++            has_thread_local: false,
++            default_dwarf_version: 2,
++            mcount: "\u{1}mcount".into(),
++            max_atomic_width: Some(64),
++            ..opts
++        },
+     }
+ }
+diff --git a/library/std/src/sys/fs/unix.rs b/library/std/src/sys/fs/unix.rs
+index 7db47454..8687f6a4 100644
+--- a/library/std/src/sys/fs/unix.rs
++++ b/library/std/src/sys/fs/unix.rs
+@@ -1012,6 +1012,7 @@ fn drop(&mut self) {
+             target_os = "vxworks",
+             target_os = "rtems",
+             target_os = "nuttx",
++            all(target_os = "macos", target_arch = "x86"),
+         )))]
+         {
+             let fd = unsafe { libc::dirfd(self.0) };
+@@ -1049,7 +1050,8 @@ pub fn file_name(&self) -> OsString {
+             target_os = "illumos",
+             target_vendor = "apple",
+         ),
+-        not(miri) // no dirfd on Miri
++        not(miri), // no dirfd on Miri
++        not(all(target_os = "macos", target_arch = "x86")),
+     ))]
+     pub fn metadata(&self) -> io::Result<FileAttr> {
+         let fd = cvt(unsafe { dirfd(self.dir.dirp.0) })?;
+@@ -1080,7 +1082,8 @@ pub fn metadata(&self) -> io::Result<FileAttr> {
+             target_os = "illumos",
+             target_vendor = "apple",
+         )),
+-        miri
++        miri,
++        all(target_os = "macos", target_arch = "x86"),
+     ))]
+     pub fn metadata(&self) -> io::Result<FileAttr> {
+         run_path_with_cstr(&self.path(), &lstat)
+@@ -2136,6 +2139,7 @@ pub fn link(original: &CStr, link: &CStr) -> io::Result<()> {
+             target_os = "horizon",
+             target_os = "vita",
+             target_env = "nto70",
++            all(target_os = "macos", target_arch = "x86"),
+         ) => {
+             cvt(unsafe { libc::link(original.as_ptr(), link.as_ptr()) })?;
+         }
+@@ -2374,7 +2378,10 @@ fn flush(&mut self) -> Result<()> {
+ #[cfg(any(target_os = "linux", target_os = "android"))]
+ pub(in crate::sys) use cfm::CachedFileMetadata;
+ 
+-#[cfg(not(target_vendor = "apple"))]
++#[cfg(any(
++    not(target_vendor = "apple"),
++    all(target_os = "macos", target_arch = "x86"),
++))]
+ pub fn copy(from: &Path, to: &Path) -> io::Result<u64> {
+     let (reader, reader_metadata) = open_from(from)?;
+     let (writer, writer_metadata) = open_to_and_set_permissions(to, &reader_metadata)?;
+@@ -2385,7 +2392,10 @@ pub fn copy(from: &Path, to: &Path) -> io::Result<u64> {
+     )
+ }
+ 
+-#[cfg(target_vendor = "apple")]
++#[cfg(all(
++    target_vendor = "apple",
++    not(all(target_os = "macos", target_arch = "x86")),
++))]
+ pub fn copy(from: &Path, to: &Path) -> io::Result<u64> {
+     const COPYFILE_ALL: libc::copyfile_flags_t = libc::COPYFILE_METADATA | libc::COPYFILE_DATA;
+ 
+@@ -2502,6 +2512,7 @@ pub fn mkfifo(path: &Path, mode: u32) -> io::Result<()> {
+     target_os = "vita",
+     target_os = "nto",
+     target_os = "vxworks",
++    all(target_os = "macos", target_arch = "x86"),
+     miri
+ ))]
+ mod remove_dir_impl {
+@@ -2516,6 +2527,7 @@ mod remove_dir_impl {
+     target_os = "vita",
+     target_os = "nto",
+     target_os = "vxworks",
++    all(target_os = "macos", target_arch = "x86"),
+     miri
+ )))]
+ mod remove_dir_impl {

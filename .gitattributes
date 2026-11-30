@@ -1,0 +1,12 @@
+# Recipes pin scripts and patches by digest, so every text file must have
+# the same bytes on every platform: LF, whatever the local Git settings.
+* text=auto eol=lf
+*.sh text eol=lf
+*.patch text eol=lf
+*.rs text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+*.toml text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+toolchains/i686-apple-darwin-* text eol=lf

@@ -1,3 +1,16 @@
 compat/*.o
 compat/*.a
 codex-rs/target/
+artifacts/
+build-state/
+probe-out/
+sdk/
+target/
+tests/build-std-probe/target/
+rustc-ice-*.txt
+__pycache__/
+.pytest_cache/
+# Scratch directories that an interrupted test run can leave behind.
+tests/tmp*/
+tests/.*-test-*/
+tests/.release-automation-*/

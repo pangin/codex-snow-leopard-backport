@@ -1,0 +1,39 @@
+# Native WSL variant of bootstrap.rust-1.95.0.toml. Large artifacts stay on D:.
+profile = "compiler"
+change-id = "ignore"
+
+[build]
+build = "x86_64-unknown-linux-gnu"
+host = ["x86_64-unknown-linux-gnu"]
+target = ["x86_64-unknown-linux-gnu", "i686-apple-darwin"]
+build-dir = "/mnt/d/codex-snowleopard-build/rust-build"
+docs = false
+compiler-docs = false
+submodules = false
+extended = false
+locked-deps = true
+optimized-compiler-builtins = false
+
+[llvm]
+download-ci-llvm = true
+assertions = false
+
+[rust]
+download-rustc = false
+optimize = true
+debug = false
+debug-assertions = false
+incremental = false
+debuginfo-level = 0
+deny-warnings = false
+channel = "dev"
+lto = "off"
+
+[target.i686-apple-darwin]
+cc = "/mnt/d/codex-snowleopard-build/wsl-tools/bin/i686-apple-darwin-clang"
+cxx = "/mnt/d/codex-snowleopard-build/wsl-tools/bin/i686-apple-darwin-clang++"
+ar = "/mnt/d/codex-snowleopard-build/wsl-tools/bin/i686-apple-darwin-ar"
+ranlib = "/mnt/d/codex-snowleopard-build/wsl-tools/bin/i686-apple-darwin-ranlib"
+linker = "/mnt/d/codex-snowleopard-build/wsl-tools/bin/i686-apple-darwin-clang"
+split-debuginfo = "off"
+rustflags = ["-Clink-arg=/mnt/d/codex-snowleopard-build/compat/libcodex_sl_compat.a"]

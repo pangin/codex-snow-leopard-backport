@@ -1,0 +1,16 @@
+diff --git a/codex-rs/exec-server/src/no_follow/unix.rs b/codex-rs/exec-server/src/no_follow/unix.rs
+--- a/codex-rs/exec-server/src/no_follow/unix.rs
++++ b/codex-rs/exec-server/src/no_follow/unix.rs
+@@ -231,5 +231,5 @@ fn file_metadata(metadata: Stat, created_at_ms: i64) -> io::Result<FileMetadata>
+         size: u64::try_from(metadata.st_size).unwrap_or(0),
+         created_at_ms,
+-        modified_at_ms: unix_time_ms(metadata.st_mtime, metadata.st_mtime_nsec),
++        modified_at_ms: unix_time_ms(i64::from(metadata.st_mtime), metadata.st_mtime_nsec),
+     })
+ }
+@@ -237,4 +237,4 @@ fn file_metadata(metadata: Stat, created_at_ms: i64) -> io::Result<FileMetadata>
+ #[cfg(target_vendor = "apple")]
+ fn created_at_ms(metadata: &Stat) -> i64 {
+-    unix_time_ms(metadata.st_birthtime, metadata.st_birthtime_nsec)
++    unix_time_ms(i64::from(metadata.st_birthtime), metadata.st_birthtime_nsec)
+ }

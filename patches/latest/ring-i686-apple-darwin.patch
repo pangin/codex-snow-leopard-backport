@@ -1,0 +1,23 @@
+diff --git a/build.rs b/build.rs
+--- a/build.rs
++++ b/build.rs
+@@ -205,6 +205,11 @@ const ASM_TARGETS: &[AsmTarget] = &[
+         arch: X86_64,
+         perlasm_format: "macosx",
+     },
++    AsmTarget {
++        oss: APPLE_ABI,
++        arch: X86,
++        perlasm_format: "macosx",
++    },
+     AsmTarget {
+         oss: &[WINDOWS],
+         arch: X86,
+@@ -348,3 +353,6 @@ fn ring_build_rs_main() {
+-    let generated_dir = if !is_git {
++    // Published ring 0.17.14 does not ship 32-bit macOS pregenerated assembly,
++    // even though its PerlAsm sources still support the macosx format. Generate
++    // that one legacy target in OUT_DIR during the Snow Leopard backport.
++    let generated_dir = if !is_git && !(target.arch == X86 && target.os == "macos") {
+         c_root_dir.join(PREGENERATED)
+     } else {

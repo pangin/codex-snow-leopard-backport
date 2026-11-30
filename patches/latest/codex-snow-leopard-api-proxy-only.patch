@@ -1,0 +1,52 @@
+diff --git a/codex-rs/http-client/src/outbound_proxy/macos.rs b/codex-rs/http-client/src/outbound_proxy/macos.rs
+--- a/codex-rs/http-client/src/outbound_proxy/macos.rs
++++ b/codex-rs/http-client/src/outbound_proxy/macos.rs
+@@ -58,12 +58,14 @@ unsafe extern "C" {
+     static kCFProxyHostNameKey: CFStringRef;
+     static kCFProxyPortNumberKey: CFStringRef;
+     static kCFProxyAutoConfigurationURLKey: CFStringRef;
++    #[cfg(not(target_arch = "x86"))]
+     static kCFProxyAutoConfigurationJavaScriptKey: CFStringRef;
+     static kCFProxyTypeNone: CFStringRef;
+     static kCFProxyTypeHTTP: CFStringRef;
+     static kCFProxyTypeHTTPS: CFStringRef;
+     static kCFProxyTypeSOCKS: CFStringRef;
+     static kCFProxyTypeAutoConfigurationURL: CFStringRef;
++    #[cfg(not(target_arch = "x86"))]
+     static kCFProxyTypeAutoConfigurationJavaScript: CFStringRef;
+ 
+     fn CFNetworkCopyProxiesForURL(url: CFURLRef, proxy_settings: CFDictionaryRef) -> CFArrayRef;
+@@ -118,11 +120,20 @@ pub(super) fn configuration(request_url: &str) -> MacosSystemProxyConfiguration {
+         .into_iter()
+         .find_map(|proxy| {
+             let proxy_type = cf_string_value(&proxy, unsafe { kCFProxyTypeKey })?;
+-            if cf_string_equals(&proxy_type, unsafe { kCFProxyTypeAutoConfigurationURL })
+-                || cf_string_equals(&proxy_type, unsafe {
+-                    kCFProxyTypeAutoConfigurationJavaScript
+-                })
+-            {
++            let is_automatic =
++                cf_string_equals(&proxy_type, unsafe { kCFProxyTypeAutoConfigurationURL }) || {
++                    #[cfg(not(target_arch = "x86"))]
++                    {
++                        cf_string_equals(&proxy_type, unsafe {
++                            kCFProxyTypeAutoConfigurationJavaScript
++                        })
++                    }
++                    #[cfg(target_arch = "x86")]
++                    {
++                        false
++                    }
++                };
++            if is_automatic {
+                 Some(MacosSystemProxyConfiguration::Automatic)
+             } else if cf_string_equals(&proxy_type, unsafe { kCFProxyTypeHTTP })
+                 || cf_string_equals(&proxy_type, unsafe { kCFProxyTypeHTTPS })
+@@ -224,6 +235,7 @@ fn proxy_entry_decision(
+         return pac_decision(execute_pac_url(&pac_url, target_url), target_url, origin);
+     }
+ 
++    #[cfg(not(target_arch = "x86"))]
+     if cf_string_equals(&proxy_type, unsafe {
+         kCFProxyTypeAutoConfigurationJavaScript
+     }) {

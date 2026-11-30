@@ -1,0 +1,14 @@
+diff --git a/codex-rs/Cargo.toml b/codex-rs/Cargo.toml
+--- a/codex-rs/Cargo.toml
++++ b/codex-rs/Cargo.toml
+@@ -593,6 +593,10 @@ strip = false
+ # Balance parallel release code generation against binary size.
+ codegen-units = 4
+ 
++# Keep the portable OPENSSL_NO_ASM fallback small and compatible on i386.
++[profile.release.package.aws-lc-sys]
++opt-level = 0
++
+ [profile.profiling]
+ inherits = "release"
+ debug = "full"

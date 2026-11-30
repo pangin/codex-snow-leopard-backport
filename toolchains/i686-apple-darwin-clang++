@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -eu
+
+osxcross_target_dir="${OSXCROSS_TARGET_DIR:-/opt/osxcross}"
+tool="$osxcross_target_dir/bin/i386-apple-darwin10-clang++"
+test -x "$tool"
+
+export PATH="$osxcross_target_dir/bin:$PATH"
+
+# Snow Leopard exposes these as subframeworks and its linker rejects direct
+# linkage. Use the public umbrella frameworks that re-export them instead.
+args=()
+expect_framework=false
+for arg in "$@"; do
+    if $expect_framework; then
+        case "$arg" in
+            CoreGraphics) arg=ApplicationServices ;;
+            CFNetwork) arg=CoreServices ;;
+        esac
+        expect_framework=false
+    elif [[ "$arg" == "-framework" ]]; then
+        expect_framework=true
+    fi
+    args+=("$arg")
+done
+
+exec "$tool" -march=yonah "${args[@]}"

@@ -1,0 +1,107 @@
+diff --git a/codex-rs/user-verification/Cargo.toml b/codex-rs/user-verification/Cargo.toml
+index 50aa510..925ae2f 100644
+--- a/codex-rs/user-verification/Cargo.toml
++++ b/codex-rs/user-verification/Cargo.toml
+@@ -14,7 +14,7 @@ sha2 = { workspace = true }
+ thiserror = { workspace = true }
+ tracing = { workspace = true }
+ 
+-[target.'cfg(target_os = "macos")'.dependencies]
++[target.'cfg(all(target_os = "macos", not(target_arch = "x86")))'.dependencies]
+ block2 = "0.6.2"
+ core-foundation = "0.10"
+ dirs = { workspace = true }
+diff --git a/codex-rs/user-verification/src/lib.rs b/codex-rs/user-verification/src/lib.rs
+index 16982b9..e73014e 100644
+--- a/codex-rs/user-verification/src/lib.rs
++++ b/codex-rs/user-verification/src/lib.rs
+@@ -4,13 +4,13 @@ mod credential;
+ mod error;
+ mod guard;
+ mod key_namespace;
+-#[cfg(any(target_os = "macos", test))]
++#[cfg(any(all(target_os = "macos", not(target_arch = "x86")), test))]
+ mod lifecycle_lock;
+-#[cfg(any(target_os = "macos", test))]
++#[cfg(any(all(target_os = "macos", not(target_arch = "x86")), test))]
+ mod native_operation;
+-#[cfg(any(target_os = "macos", test))]
++#[cfg(any(all(target_os = "macos", not(target_arch = "x86")), test))]
+ mod platform_macos;
+-#[cfg(not(target_os = "macos"))]
++#[cfg(not(all(target_os = "macos", not(target_arch = "x86"))))]
+ mod unsupported;
+ 
+ pub use credential::UserVerificationBiometricType;
+@@ -61,17 +61,17 @@ pub trait UserVerificationProvider: Send + Sync {
+ 
+ /// Reports whether this build contains a native provider, independently of local readiness.
+ pub fn platform_supported() -> bool {
+-    cfg!(target_os = "macos")
++    cfg!(all(target_os = "macos", not(target_arch = "x86")))
+ }
+ 
+ /// Probes biometric hardware without reading credentials, prompting, or checking enrollment.
+ /// This performs local OS work; async callers should run it off their executor during setup.
+ pub fn device_supported() -> bool {
+-    #[cfg(target_os = "macos")]
++    #[cfg(all(target_os = "macos", not(target_arch = "x86")))]
+     {
+         platform_macos::device_supported()
+     }
+-    #[cfg(not(target_os = "macos"))]
++    #[cfg(not(all(target_os = "macos", not(target_arch = "x86"))))]
+     {
+         false
+     }
+@@ -80,11 +80,11 @@ pub fn device_supported() -> bool {
+ pub fn platform_provider(
+     namespace: UserVerificationKeyNamespace,
+ ) -> Arc<dyn UserVerificationProvider> {
+-    #[cfg(target_os = "macos")]
++    #[cfg(all(target_os = "macos", not(target_arch = "x86")))]
+     {
+         Arc::new(platform_macos::NativeProvider { namespace })
+     }
+-    #[cfg(not(target_os = "macos"))]
++    #[cfg(not(all(target_os = "macos", not(target_arch = "x86"))))]
+     {
+         let _ = namespace.label;
+         Arc::new(unsupported::UnsupportedProvider)
+diff --git a/codex-rs/user-verification/src/lifecycle_lock.rs b/codex-rs/user-verification/src/lifecycle_lock.rs
+index 69614e2..08aca24 100644
+--- a/codex-rs/user-verification/src/lifecycle_lock.rs
++++ b/codex-rs/user-verification/src/lifecycle_lock.rs
+@@ -15,7 +15,7 @@ pub(crate) struct LifecycleLock {
+ }
+ 
+ impl LifecycleLock {
+-    #[cfg(target_os = "macos")]
++    #[cfg(all(target_os = "macos", not(target_arch = "x86")))]
+     pub(crate) fn acquire(
+         namespace: &crate::UserVerificationKeyNamespace,
+         guard: &UserVerificationRequestGuard,
+diff --git a/codex-rs/user-verification/src/platform_macos.rs b/codex-rs/user-verification/src/platform_macos.rs
+index a9586a4..415e4b6 100644
+--- a/codex-rs/user-verification/src/platform_macos.rs
++++ b/codex-rs/user-verification/src/platform_macos.rs
+@@ -1,14 +1,14 @@
+ //! macOS Security and LocalAuthentication integration.
+ 
+-#[cfg(target_os = "macos")]
++#[cfg(all(target_os = "macos", not(target_arch = "x86")))]
+ mod enrollment_diagnostics;
+ mod error;
+-#[cfg(target_os = "macos")]
++#[cfg(all(target_os = "macos", not(target_arch = "x86")))]
+ mod key_protection;
+-#[cfg(target_os = "macos")]
++#[cfg(all(target_os = "macos", not(target_arch = "x86")))]
+ mod provider;
+ 
+-#[cfg(target_os = "macos")]
++#[cfg(all(target_os = "macos", not(target_arch = "x86")))]
+ pub(crate) use provider::NativeProvider;
+-#[cfg(target_os = "macos")]
++#[cfg(all(target_os = "macos", not(target_arch = "x86")))]
+ pub(crate) use provider::device_supported;

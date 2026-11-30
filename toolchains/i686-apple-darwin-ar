@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+
+osxcross_target_dir="${OSXCROSS_TARGET_DIR:-/opt/osxcross}"
+tool="$osxcross_target_dir/bin/i386-apple-darwin10-ar"
+test -x "$tool"
+
+export ZERO_AR_DATE=1
+exec "$tool" "$@"

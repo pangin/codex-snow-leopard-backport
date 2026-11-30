@@ -1,0 +1,169 @@
+diff --git a/codex-rs/http-client/src/lib.rs b/codex-rs/http-client/src/lib.rs
+--- a/codex-rs/http-client/src/lib.rs
++++ b/codex-rs/http-client/src/lib.rs
+@@ -4,6 +4,7 @@ mod client;
+ mod client_builder;
+ mod custom_ca;
+ mod error;
++mod macos_autorelease;
+ mod outbound_proxy;
+ mod request;
+ mod route_aware_client_pool;
+diff --git a/codex-rs/http-client/src/macos_autorelease.rs b/codex-rs/http-client/src/macos_autorelease.rs
+new file mode 100644
+--- /dev/null
++++ b/codex-rs/http-client/src/macos_autorelease.rs
+@@ -0,0 +1,40 @@
++//! Call-scoped Objective-C autorelease pools for macOS framework entry points.
++
++#[cfg(target_os = "macos")]
++use std::ffi::c_void;
++
++#[cfg(target_os = "macos")]
++#[link(name = "objc")]
++unsafe extern "C" {
++    #[link_name = "objc_autoreleasePoolPush"]
++    fn autorelease_pool_push() -> *mut c_void;
++    #[link_name = "objc_autoreleasePoolPop"]
++    fn autorelease_pool_pop(context: *mut c_void);
++}
++
++#[cfg(target_os = "macos")]
++struct AutoreleasePool(*mut c_void);
++
++#[cfg(target_os = "macos")]
++impl AutoreleasePool {
++    fn new() -> Self {
++        // SAFETY: the matching pop is guaranteed by Drop on this thread.
++        Self(unsafe { autorelease_pool_push() })
++    }
++}
++
++#[cfg(target_os = "macos")]
++impl Drop for AutoreleasePool {
++    fn drop(&mut self) {
++        if !self.0.is_null() {
++            // SAFETY: this is the token returned by the matching push above.
++            unsafe { autorelease_pool_pop(self.0) };
++        }
++    }
++}
++
++pub(crate) fn with_autorelease_pool<T>(f: impl FnOnce() -> T) -> T {
++    #[cfg(target_os = "macos")]
++    let _pool = AutoreleasePool::new();
++    f()
++}
+diff --git a/codex-rs/http-client/src/outbound_proxy/macos.rs b/codex-rs/http-client/src/outbound_proxy/macos.rs
+--- a/codex-rs/http-client/src/outbound_proxy/macos.rs
++++ b/codex-rs/http-client/src/outbound_proxy/macos.rs
+@@ -6,6 +6,7 @@ use std::ptr;
+ use std::time::Duration;
+ use std::time::Instant;
+ 
++use crate::macos_autorelease::with_autorelease_pool;
+ use super::MacosSystemProxyConfiguration;
+ use super::RequestOrigin;
+ use super::RouteFailureClass;
+@@ -77,6 +78,13 @@ unsafe extern "C" {
+ }
+ 
+ pub(super) fn resolve(request_url: &str, origin: &RequestOrigin) -> SystemProxyDecision {
++    with_autorelease_pool(|| resolve_inner(request_url, origin))
++}
++
++fn resolve_inner(
++    request_url: &str,
++    origin: &RequestOrigin,
++) -> SystemProxyDecision {
+     let Some(target_url) = cf_url(request_url) else {
+         return SystemProxyDecision::Unavailable {
+             failure: RouteFailureClass::InvalidProxyConfig,
+@@ -99,6 +107,10 @@ pub(super) fn resolve(request_url: &str, origin: &RequestOrigin) -> SystemProxy
+ }
+ 
+ pub(super) fn configuration(request_url: &str) -> MacosSystemProxyConfiguration {
++    with_autorelease_pool(|| configuration_inner(request_url))
++}
++
++fn configuration_inner(request_url: &str) -> MacosSystemProxyConfiguration {
+     let Some(target_url) = cf_url(request_url) else {
+         return MacosSystemProxyConfiguration::Unavailable;
+     };
+diff --git a/codex-rs/http-client/src/custom_ca.rs b/codex-rs/http-client/src/custom_ca.rs
+--- a/codex-rs/http-client/src/custom_ca.rs
++++ b/codex-rs/http-client/src/custom_ca.rs
+@@ -47,5 +47,6 @@ use std::path::PathBuf;
+ use std::sync::Arc;
+ 
++use crate::macos_autorelease::with_autorelease_pool;
+ use codex_utils_rustls_provider::ensure_rustls_crypto_provider;
+ use rustls::ClientConfig;
+ use rustls::RootCertStore;
+@@ -293,6 +294,12 @@ fn build_rustls_client_config(
+     ))
+ }
+ 
++pub(crate) fn build_reqwest_client_in_autorelease_pool(
++    builder: reqwest::ClientBuilder,
++) -> Result<reqwest::Client, reqwest::Error> {
++    with_autorelease_pool(|| builder.build())
++}
++
+ /// Builds a reqwest client using an injected environment source and reqwest builder.
+ ///
+ /// This exists so tests can exercise precedence behavior deterministically without mutating the
+@@ -329,7 +336,7 @@ fn build_reqwest_client_with_env(
+             };
+             builder = builder.add_root_certificate(certificate);
+         }
+-        return match builder.build() {
++        return match build_reqwest_client_in_autorelease_pool(builder) {
+             Ok(client) => Ok(client),
+             Err(source) => {
+                 warn!(
+@@ -353,7 +360,7 @@ fn build_reqwest_client_with_env(
+         "using system root certificates because no CA override environment variable was selected"
+     );
+ 
+-    match builder.build() {
++    match build_reqwest_client_in_autorelease_pool(builder) {
+         Ok(client) => Ok(client),
+         Err(source) => {
+             warn!(
+diff --git a/codex-rs/http-client/src/client_builder.rs b/codex-rs/http-client/src/client_builder.rs
+--- a/codex-rs/http-client/src/client_builder.rs
++++ b/codex-rs/http-client/src/client_builder.rs
+@@ -17,6 +17,8 @@ use crate::OutboundProxyRoute;
+ use crate::chatgpt_cloudflare_cookies::ChatGptCookieStore;
+ use crate::client::RequestLogging;
++use crate::custom_ca::build_reqwest_client_in_autorelease_pool;
+ use crate::custom_ca::build_reqwest_client_with_custom_ca;
++use crate::macos_autorelease::with_autorelease_pool;
+ use crate::with_chatgpt_cloudflare_cookie_store;
+ 
+ /// Configures an [`HttpClient`] without exposing the underlying HTTP implementation.
+@@ -246,8 +248,9 @@ impl HttpClientBuilder {
+                     "HTTP client fell back to system root certificates"
+                 );
+                 tracing::warn!(error = %error, "failed to build HTTP client with custom CA");
+-                self.reqwest_builder(proxy_routing)
+-                    .build()
++                build_reqwest_client_in_autorelease_pool(
++                    self.reqwest_builder(proxy_routing),
++                )
+                     .map(|inner| HttpClient::from_parts(inner, request_logging))
+                     .unwrap_or_else(|fallback_error| {
+                         tracing::warn!(
+@@ -254,7 +257,10 @@ impl HttpClientBuilder {
+                             error = %fallback_error,
+                             "failed to build fallback HTTP client"
+                         );
+-                        HttpClient::from_parts(reqwest::Client::new(), request_logging)
++                        HttpClient::from_parts(
++                            with_autorelease_pool(reqwest::Client::new),
++                            request_logging,
++                        )
+                     })
+             }
+         }

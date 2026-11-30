@@ -1,0 +1,8 @@
+diff --git a/codex-rs/Cargo.toml b/codex-rs/Cargo.toml
+--- a/codex-rs/Cargo.toml
++++ b/codex-rs/Cargo.toml
+@@ -638,3 +638,4 @@
+ [patch.crates-io]
++serial2 = { path = "patches/serial2" }
+ # Uncomment to debug local changes.
+ # ratatui = { path = "../../ratatui" }

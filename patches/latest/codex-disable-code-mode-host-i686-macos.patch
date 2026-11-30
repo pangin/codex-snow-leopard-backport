@@ -1,0 +1,13 @@
+diff --git a/codex-rs/features/src/lib.rs b/codex-rs/features/src/lib.rs
+--- a/codex-rs/features/src/lib.rs
++++ b/codex-rs/features/src/lib.rs
+@@ -1027,6 +1027,8 @@ static FEATURES: &[FeatureSpec] = &[
+         id: Feature::CodeModeHost,
+         key: "code_mode_host",
+         stage: Stage::Stable,
+-        default_enabled: true,
++        // rusty_v8's sandbox requires a 64-bit pointer-compression cage and
++        // does not publish or support an i686 macOS host binary.
++        default_enabled: !cfg!(all(target_os = "macos", target_arch = "x86")),
+     },
+     FeatureSpec {
