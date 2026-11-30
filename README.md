@@ -104,6 +104,16 @@ Releases before 0.149 lock other versions of the replaced crates and need their 
 
 `scripts/automation/start-runner.sh OWNER/REPO` starts the builder as a container that sees only the build volume. Repository variables: `CODEX_SL_RUNNER_LABEL`, `CODEX_SL_UPSTREAM_REPO`, `CODEX_SL_WORK_ROOT`, `CODEX_SL_TARGET_ROOT`, and `CODEX_SL_AUTOBUILD=true` to let scheduled runs build.
 
+The deployed workflow was exercised on 2026-11-30 with three real runs:
+
+| Run | What it did | Result |
+| --- | --- | --- |
+| `46443592915` | First run: inventory and classify 1,549 tags on a hosted runner | All recorded as the baseline; nothing queued. Detection took 2.5 minutes |
+| `46444877281` | Replay `rust-v0.11.0`, the one release whose recipe has a canary | Built on the self-hosted builder in 30 minutes; artifact SHA-256 `660dcc106e52177a377161ae6853a0d03588dc4beee851e1a1d5158a9f223552`, the same file a local batch build produced; state `awaiting_physical` |
+| `46451305146` | Dispatch `rust-v0.172.0`, whose recipe has no canary yet | Routed to its recipe, parked as `canary_required`, run succeeded without building |
+
+A scheduled run costs about three minutes of hosted-runner time, four times a day.
+
 The automation never installs anything on the Mac. A new build becomes the default `codex` only through `run-device-checks.sh --install`, run by the owner.
 
 Credentials, Apple SDKs, cached crates, build outputs, and generated binaries stay outside this repository.
