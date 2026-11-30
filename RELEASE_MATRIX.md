@@ -36,6 +36,38 @@ slf-01 3, slf-02 7, slf-03 10, slf-04 47, slf-05 1, slf-06 8, slf-07 7,
 slf-08 4, slf-09 15, slf-10 1, slf-11 20, slf-12 9, slf-13 13, slf-14 7,
 slf-15 8, slf-17 18, slf-18 9 (slf-16 has prereleases only).
 
+## Status of every final release
+
+`rust-release-status.tsv` has one row for each of the 187 final releases:
+its commit and family, the Rust release it pins, the recipe the registry
+routes it to, whether it was built and the digest of the binary, how far it
+was verified, and otherwise what stands in the way. It is written from the
+records only and can be regenerated at any time:
+
+```sh
+python scripts/automation/route-release-recipes.py \
+    --classification rust-release-classification.tsv --families rust-release-families.tsv \
+    --recipes scripts/automation/backport-recipes.json --gates scripts/automation/canary-gates.json \
+    --output routes.json
+python scripts/automation/release-status-report.py --catalog rust-release-catalog.tsv \
+    --routes routes.json --survey rust-release-older-stageability.tsv \
+    --survey rust-release-latest-layouts.tsv --physical rust-release-physical.tsv \
+    --ledger /path/to/backports/ledger.tsv --output rust-release-status.tsv
+```
+
+On 2026-12-01 it reads:
+
+| Releases | State |
+| ---: | --- |
+| 42 | 0.149.0 to 0.172.0 have a recipe. `rust-v0.172.0` is built and statically verified; the batch is building the others. `rust-v0.155.1` also has the earlier binary that is installed on the Mac |
+| 1 | `rust-v0.11.0`: rebuilt and statically verified through its recipe; the earlier binary is complete on the Mac |
+| 1 | `rust-v0.4.0`: complete on the Mac with the earlier binary; its recipe is not in the monitor's registry |
+| 143 | No recipe. `rust-release-older-stageability.tsv` records where the latest track stops for each: the 32-bit source patch (0.146 to 0.148), the HTTP client layout (0.143 to 0.145), or the process-launch layout (0.142 and older) |
+
+"Verification" in that table is `physical` only for the exact binary that ran
+on the Mac, `static` for a binary that passed the verifier here, and `none`
+otherwise.
+
 ## Current verified milestones
 
 These rows summarize exact state-database evidence. They do not replace the

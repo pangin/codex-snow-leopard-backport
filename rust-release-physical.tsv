@@ -1,0 +1,4 @@
+ref	binary_sha256	note
+rust-v0.155.1	a25c392d1bc5f45674575bbb8504ae12491e42c778b672c6ccdae5d33f1681d8	version, help and sign-in checks on the Mac, 2026-09; installed
+rust-v0.11.0	e4012df44e482b4f0ad90ef7cb15983fea08ba912085d2945d17e523899d6847	version, help and completion checks on the Mac, 2026-09
+rust-v0.4.0	e699bd2303e91afa8eda626a1f59ac8a5ff5a125982bb9215e60a40bdf7ecb3b	version, help and completion checks on the Mac, 2026-09
