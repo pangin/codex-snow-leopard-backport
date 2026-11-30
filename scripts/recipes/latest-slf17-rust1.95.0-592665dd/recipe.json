@@ -1,12 +1,12 @@
 {
   "schema": "codex-snow-leopard-recipe-v1",
-  "recipe_id": "latest-slf17-rust1.95.0-608e06de",
+  "recipe_id": "latest-slf17-rust1.95.0-592665dd",
   "family_id": "slf-17-fcb79d629907",
   "family_signature_sha256": "fcb79d629907c7cc277e48fb0b6b4651b322c092828d62ae1a125105b813c9cd",
   "canary": {
-    "ref": "rust-v0.156.1",
-    "tag_object": "81e8e29b2956dfe9b092c63953a9ed282781e77c",
-    "commit": "b412ff32c417f855c2b2d1581b77058eed87c84b"
+    "ref": "rust-v0.166.0",
+    "tag_object": "593389380740f7b4762771573c447ccfdc59742f",
+    "commit": "6ff1e1ca3b30fc8b914720681fcf5fe62e95f856"
   },
   "target": {
     "triple": "i686-apple-darwin",
@@ -16,15 +16,15 @@
     "compiler_patch_sha256": "004520c38675abb331031901a2eb3c8934c7ea805c6289195269468079e8b850"
   },
   "patch_selection": {
-    "snow_leopard_api_patch": "codex-snow-leopard-api-macos-child.patch",
-    "rustls_auth_patch": "codex-snow-leopard-rustls-auth.patch",
-    "autorelease_patch": "codex-macos-autorelease-pool-network-policy.patch",
-    "verification": "feature-patches"
+    "snow_leopard_api_patch": "codex-snow-leopard-api-modern.patch",
+    "rustls_auth_patch": "codex-snow-leopard-rustls-auth-modern.patch",
+    "autorelease_patch": "codex-macos-autorelease-pool-native-roots.patch",
+    "verification": "cfg-rule"
   },
   "scripts": [
     {
       "path": "scripts/build-latest-cross.sh",
-      "sha256": "f1e62e956374a9e80bca1c1c85c138a8ed2f870b08d942c054adc21dc7e4c6f1"
+      "sha256": "5b62025bfadd427a5979ac7d5cb9f241b10326ebbc1c341cc668dfdf36c13278"
     },
     {
       "path": "scripts/build-latest-release.sh",
@@ -49,6 +49,10 @@
     {
       "path": "scripts/memory-governor.py",
       "sha256": "91b110776fd9423546cc179a6639b62da5d7fe5974d1f9b9e173f2e9eb50cd0c"
+    },
+    {
+      "path": "scripts/settle-target-times.py",
+      "sha256": "d384815b30aa5c0525d42ae534af1473b75b1c70dff5c0e3bb27d07b8e2f6da5"
     },
     {
       "path": "scripts/stage-latest-cross.sh",

@@ -1,12 +1,12 @@
 {
   "schema": "codex-snow-leopard-recipe-v1",
-  "recipe_id": "latest-slf17-rust1.95.0-6d37da64",
-  "family_id": "slf-17-fcb79d629907",
-  "family_signature_sha256": "fcb79d629907c7cc277e48fb0b6b4651b322c092828d62ae1a125105b813c9cd",
+  "recipe_id": "latest-slf18-rust1.95.0-18e4221b",
+  "family_id": "slf-18-3b4ffc69e815",
+  "family_signature_sha256": "3b4ffc69e815b3dd3d8bc5f04edab695c6167c3c98b11fa32683d1dc1f6f3adc",
   "canary": {
-    "ref": "rust-v0.163.0",
-    "tag_object": "129b8ec7ee6f4511557a4856279f529025c25af4",
-    "commit": "83086188ae0614bd882818ff1aa23f3194962012"
+    "ref": "rust-v0.170.0",
+    "tag_object": "72f97c309fb0f78b6f35cce455adf416e6a51571",
+    "commit": "29eb79e9866b3262a777fdf8195c1b9e63684c91"
   },
   "target": {
     "triple": "i686-apple-darwin",
@@ -18,13 +18,13 @@
   "patch_selection": {
     "snow_leopard_api_patch": "codex-snow-leopard-api-modern.patch",
     "rustls_auth_patch": "codex-snow-leopard-rustls-auth-modern.patch",
-    "autorelease_patch": "codex-macos-autorelease-pool-modern.patch",
-    "verification": "feature-patches"
+    "autorelease_patch": "codex-macos-autorelease-pool-native-roots.patch",
+    "verification": "cfg-rule"
   },
   "scripts": [
     {
       "path": "scripts/build-latest-cross.sh",
-      "sha256": "f1e62e956374a9e80bca1c1c85c138a8ed2f870b08d942c054adc21dc7e4c6f1"
+      "sha256": "5b62025bfadd427a5979ac7d5cb9f241b10326ebbc1c341cc668dfdf36c13278"
     },
     {
       "path": "scripts/build-latest-release.sh",
@@ -49,6 +49,10 @@
     {
       "path": "scripts/memory-governor.py",
       "sha256": "91b110776fd9423546cc179a6639b62da5d7fe5974d1f9b9e173f2e9eb50cd0c"
+    },
+    {
+      "path": "scripts/settle-target-times.py",
+      "sha256": "d384815b30aa5c0525d42ae534af1473b75b1c70dff5c0e3bb27d07b8e2f6da5"
     },
     {
       "path": "scripts/stage-latest-cross.sh",
@@ -498,7 +502,7 @@
     }
   ],
   "patched_packages": [
-    "mio@1.2.0",
+    "mio@1.2.4",
     "ring@0.17.14",
     "security-framework@2.11.1",
     "serial2@0.2.33",

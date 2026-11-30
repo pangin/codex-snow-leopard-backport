@@ -141,7 +141,10 @@ class LatestReleaseSteps(unittest.TestCase):
         # A compile error is not retried.
         self.assertIn('[[ "$build_jobs" -gt 1 ]] && grep -q', build)
         # Only file times are touched; nothing in the cache is deleted.
-        self.assertIn('-exec touch -c -d "@$(date +%s)" {} +', build)
+        self.assertIn('settle-target-times.py" "$cargo_target_dir"', build)
+        # The times are rounded down, never set to the present: that would
+        # hide a source file that changed since the cache was built.
+        self.assertNotIn("date +%s", build)
         self.assertNotIn("cargo clean", build)
         self.assertNotIn('rm -rf -- "$cargo_target_dir"', build)
 

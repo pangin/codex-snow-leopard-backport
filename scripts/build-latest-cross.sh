@@ -224,15 +224,13 @@ build_binary() {
         "${serial_compiler[@]}"
 }
 
-# Cargo sets some timestamps itself, for example a build script's output is
-# dated to the moment the script started. A target directory on a Windows
-# drive shared into the container keeps those to the second but everything
-# else to the nanosecond, so on the next Cargo run the script looks newer than
-# its own output and nearly the whole graph is rebuilt. Dating every file
-# alike makes none of them newer than another; what is up to date is still
-# decided by Cargo's recorded fingerprints.
+# A target directory on a Windows drive shared into the container keeps the
+# times Cargo sets itself to the second and all others to the nanosecond, so
+# a later Cargo run finds build scripts newer than their own output and
+# rebuilds nearly everything. Rounding the times down restores their order
+# without making anything look newer than it is.
 settle_target_times() {
-    find "$cargo_target_dir" -type f -exec touch -c -d "@$(date +%s)" {} +
+    python3 "$script_root/scripts/settle-target-times.py" "$cargo_target_dir"
 }
 settle_target_times
 

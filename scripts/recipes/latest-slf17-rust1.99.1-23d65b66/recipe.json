@@ -1,30 +1,30 @@
 {
   "schema": "codex-snow-leopard-recipe-v1",
-  "recipe_id": "latest-slf14-rust1.95.0-ca2dcbf2",
-  "family_id": "slf-14-4f8b7c18934f",
-  "family_signature_sha256": "4f8b7c18934f4f38fba7335f4140c56cce3e625b8fb24c33303896e1aade2095",
+  "recipe_id": "latest-slf17-rust1.99.1-23d65b66",
+  "family_id": "slf-17-fcb79d629907",
+  "family_signature_sha256": "fcb79d629907c7cc277e48fb0b6b4651b322c092828d62ae1a125105b813c9cd",
   "canary": {
-    "ref": "rust-v0.152.1",
-    "tag_object": "3c6cfbab81e44218c729dc8c6b304cb760d1b8a1",
-    "commit": "5adb68a49933ae446bf11935662c83dba55a0804"
+    "ref": "rust-v0.165.0",
+    "tag_object": "e374836b2728d9b7aa981c2902649e640a2edaa8",
+    "commit": "360319d8dee62d87e2d59fc0c21805d79519cfed"
   },
   "target": {
     "triple": "i686-apple-darwin",
     "minimum_macos": "10.6",
-    "rust_pin": "1.95.0",
-    "compiler_commit": "59807616e1fa2540724bfbac14d7976d7e4a3860",
-    "compiler_patch_sha256": "004520c38675abb331031901a2eb3c8934c7ea805c6289195269468079e8b850"
+    "rust_pin": "1.99.1",
+    "compiler_commit": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+    "compiler_patch_sha256": "57ec16360a0fe0c7e722096cbfa9f24891a1f4123eec8c89e0e2e8bce2d75a39"
   },
   "patch_selection": {
-    "snow_leopard_api_patch": "codex-snow-leopard-api-proxy-only.patch",
-    "rustls_auth_patch": "codex-snow-leopard-rustls-auth.patch",
-    "autorelease_patch": "codex-macos-autorelease-pool.patch",
-    "verification": "none"
+    "snow_leopard_api_patch": "codex-snow-leopard-api-modern.patch",
+    "rustls_auth_patch": "codex-snow-leopard-rustls-auth-modern.patch",
+    "autorelease_patch": "codex-macos-autorelease-pool-native-roots-early.patch",
+    "verification": "cfg-rule"
   },
   "scripts": [
     {
       "path": "scripts/build-latest-cross.sh",
-      "sha256": "f1e62e956374a9e80bca1c1c85c138a8ed2f870b08d942c054adc21dc7e4c6f1"
+      "sha256": "5b62025bfadd427a5979ac7d5cb9f241b10326ebbc1c341cc668dfdf36c13278"
     },
     {
       "path": "scripts/build-latest-release.sh",
@@ -49,6 +49,10 @@
     {
       "path": "scripts/memory-governor.py",
       "sha256": "91b110776fd9423546cc179a6639b62da5d7fe5974d1f9b9e173f2e9eb50cd0c"
+    },
+    {
+      "path": "scripts/settle-target-times.py",
+      "sha256": "d384815b30aa5c0525d42ae534af1473b75b1c70dff5c0e3bb27d07b8e2f6da5"
     },
     {
       "path": "scripts/stage-latest-cross.sh",

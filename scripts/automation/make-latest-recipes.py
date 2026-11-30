@@ -34,6 +34,7 @@ SCRIPTS = (
     "scripts/latest-toolchain.sh",
     "scripts/lock-local-crates.py",
     "scripts/memory-governor.py",
+    "scripts/settle-target-times.py",
     "scripts/stage-latest-cross.sh",
     "scripts/stage-latest-release.sh",
     "scripts/verify-snow-leopard-binary.sh",
