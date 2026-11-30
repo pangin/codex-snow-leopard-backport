@@ -1,0 +1,87 @@
+{
+  "schema": "codex-snow-leopard-recipe-v1",
+  "recipe_id": "family-02-2350987e",
+  "family_id": "slf-02-52eca26f8470",
+  "family_signature_sha256": "52eca26f847035b7199b01af631a5946c7f0156701c280699ae79da966b7f67e",
+  "canary": {
+    "ref": "rust-v0.11.0",
+    "tag_object": "4d96c378cf72b73a388ae5a42cfbba4fc6f44a7f",
+    "commit": "c3e5de0e13a6013a5e4af25e853282065c74f2c1"
+  },
+  "target": {
+    "triple": "i686-apple-darwin",
+    "minimum_macos": "10.6",
+    "compiler_commit": "59807616e1fa2540724bfbac14d7976d7e4a3860",
+    "compiler_patch_sha256": "004520c38675abb331031901a2eb3c8934c7ea805c6289195269468079e8b850"
+  },
+  "scripts": [
+    {
+      "path": "scripts/build-family-cross.sh",
+      "sha256": "2350987e2287f79784cd51694dda26a02f2a55a554f3d7be60dc55a0ab081163"
+    },
+    {
+      "path": "scripts/stage-family-02-cross.sh",
+      "sha256": "7c504a471bd27672852cdca3492d15fdb1750e509fc39c897bf39b87e50e7e66"
+    }
+  ],
+  "patches": [
+    {
+      "path": "patches/families/slf-02-52eca26f8470/manifest-local-crates.patch",
+      "sha256": "3123f9a5c3166a395c5711f1f9ce222cf77a34848353b9adc4694eba9eece7c5"
+    },
+    {
+      "path": "patches/families/slf-02-52eca26f8470/lock-local-crates.patch",
+      "sha256": "8dcb2923a7cdfca1310440c6dcd24bf27b5c17b6c73ce71f2c83492aa0061f3c"
+    },
+    {
+      "path": "patches/latest/ring-i686-apple-darwin.patch",
+      "sha256": "fd83cd858a02dd13b592e43648636de52e6099d6a23e5be337d089bf3a4f9529"
+    },
+    {
+      "path": "patches/security-framework/src/secure_transport.rs",
+      "sha256": "84782ef356adb697f810b8fa5d94e90c97f2595b8dde35ae86b682e5273677b3"
+    },
+    {
+      "path": "patches/families/slf-02-52eca26f8470/overlays/mio-1.0.4-fdupfd-snow-leopard.patch",
+      "sha256": "38b5a416e3cdb099a3ce712044f07d16265ac6aef7d7bf641dc85590c55711e9"
+    },
+    {
+      "path": "patches/families/slf-02-52eca26f8470/overlays/tokio-1.46.1-fdupfd-snow-leopard.patch",
+      "sha256": "57d548e00133d4809d1d638acba636ebbde7b89a3a14e90da8665827fc1c8655"
+    },
+    {
+      "path": "patches/families/slf-02-52eca26f8470/overlays/provenance.json",
+      "sha256": "170c2a65e008ffb8adbd279ad86491f1644c5f61dcc9d373ffada8872609db26"
+    },
+    {
+      "path": "compat/codex_sl_compat.h",
+      "sha256": "512744f2e0bf1d3963294e0929abefc3c5e2b9b34663bb0387fd14d4909a704d"
+    },
+    {
+      "path": "compat/getentropy.c",
+      "sha256": "a2bc84c77f677a03ce8a220f58343b67f4a214b98a3151fb13d8e86a97440bc6"
+    }
+  ],
+  "crate_archives": {
+    "ring@0.17.14": "a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7",
+    "security-framework@2.11.1": "897b2245f0b511c87893af39b033e5ca9cce68824c4d7e7630b5a1d339658d02",
+    "mio@1.0.4": "78bed444cc8a2160f01cbcf811ef18cac863ad68ae8ca62092e8db51d51c761c",
+    "tokio@1.46.1": "0cc3a2344dafbe23a245241fe8b09735b521110d30fcefbbd5feb1797ca35d17"
+  },
+  "locked_dependencies": {
+    "ratatui_git_commit": "bca287ddc5d38fe088c79e2eda22422b96226f2e",
+    "original_lock_sha256": "71cd375500733c2cbfc32873e294d1ecc82602362399d3e6c3c6d883c3e6fe03",
+    "staged_lock_sha256": "35db15adb8a36f4393f56ca9e161ed134957d932adb7549bf20eb74793c31062",
+    "staged_manifest_sha256": "6cba09020f86a937f07110f561399f9d5334b4466250432f74a6e817f877e678"
+  },
+  "staged_overlay": {
+    "file_count": 1021,
+    "tree_sha256": "1ca53715cc630f5385e18a7c018998d0184fd98fb23cb75fe9d342c1ad2ed68b"
+  },
+  "patched_packages": [
+    "ring@0.17.14",
+    "security-framework@2.11.1",
+    "mio@1.0.4",
+    "tokio@1.46.1"
+  ]
+}

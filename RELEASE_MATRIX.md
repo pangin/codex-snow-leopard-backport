@@ -1,0 +1,87 @@
+# Release backport matrix
+
+The authoritative release set is every physical Git ref matching `refs/tags/rust-v*` in the official OpenAI Codex repository. The inventory script records the tag object and peeled commit so annotated and lightweight tags are handled without aliases disappearing.
+
+At the current snapshot (2026-11-30) there are 1,549 physical refs. That count must be regenerated immediately before the final audit; it is not a permanent constant.
+
+The current immutable inventory has SHA-256
+`57eaa4e7ccf77bce9682514cd3343512341a7ce7470c630c5bfbc2998d5ecf87`.
+All 1,549 rows passed object-identity and source-surface classification. The
+classification TSV has SHA-256
+`994abe3ead57be9a662442132cd74703244619b0843f7f8e4665ac281cf99842`
+and collapses to 18 dependency/source-surface canary families documented in
+`BACKPORT_FAMILIES.md`. These families schedule representative builds; they do
+not replace the per-ref completion evidence required below.
+
+## Official releases among the tags
+
+A tag is not a release. `rust-release-catalog.tsv` (SHA-256 `9faffe7849f45faa0ebbc7a99de8ec912c13bf6972cfe21fef8426445b0ccda6`)
+joins every physical tag with the GitHub Releases of the official repository
+as published on 2026-11-30:
+
+| Kind | Tags | Notes |
+| --- | ---: | --- |
+| Final release | 187 | `rust-v0.2.0` to `rust-v0.172.0`; `releases/latest` is `rust-v0.172.0` |
+| Prerelease | 1,098 | alpha and beta builds, published as GitHub prereleases |
+| Tag without a release | 264 | includes the 46 date-versioned `rust-v0.0.YYMMDDhhmm` tags of April and May 2025 |
+
+Eighteen tags are spelled outside the usual pattern (`rust-v.0.0.*`,
+`rust-vv*`, `rust-vrust-v*`, and the bare `-alpha`/`-beta` tags of 0.9 and
+0.11); they are inventoried and classified like every other tag. The CLI
+written in TypeScript that preceded the Rust rewrite was never tagged
+`rust-v*` and is outside this matrix.
+
+The final releases are the ones the backport targets first. By family:
+slf-01 3, slf-02 7, slf-03 10, slf-04 47, slf-05 1, slf-06 8, slf-07 7,
+slf-08 4, slf-09 15, slf-10 1, slf-11 20, slf-12 9, slf-13 13, slf-14 7,
+slf-15 8, slf-17 18, slf-18 9 (slf-16 has prereleases only).
+
+## Current verified milestones
+
+These rows summarize exact state-database evidence. They do not replace the
+final reinventory or transfer evidence to other refs in the same family.
+
+| Ref | Family | Highest validated stage | Exact binary SHA-256 | Remaining gates |
+| --- | --- | --- | --- | --- |
+| `rust-v0.172.0` | `slf-18-3b4ffc69e815` | `static_verified` on 2026-11-30: locked cross-build with patched Rust 1.99.1 and static verification. Not yet run on the Mac | `45943fc8cd3405536cf502ea4844125a0d48bee2ad467a9da40946a033f710cd` (shipped form; linked binary `b6d058e4eb113e9744dbb156a33b162cd221af87d1838a18a6bd6c838dcd72fa`) | Version, help and functional probes on the physical Mac, then installation |
+| `rust-v0.155.1` | `slf-15-52b2a119ea50` | `complete`: locked build, static verification, and authenticated version/help/functional probes on physical Mac OS X 10.6.8 | `a25c392d1bc5f45674575bbb8504ae12491e42c778b672c6ccdae5d33f1681d8` | None for this physical ref |
+| `rust-v0.4.0` | `slf-01-ab6914c92c1f` | `complete`: provenance-bound byte-identical rebuild, static verification, and authenticated version/help/functional probes on physical Mac OS X 10.6.8 | `e699bd2303e91afa8eda626a1f59ac8a5ff5a125982bb9215e60a40bdf7ecb3b` | None for this physical ref |
+| `rust-v0.11.0` | `slf-02-52eca26f8470` | `complete`: recipe-bound byte-identical locked/offline rebuild, static verification, and authenticated i386 version/help/functional probes on physical Mac OS X 10.6.8 | `e4012df44e482b4f0ad90ef7cb15983fea08ba912085d2945d17e523899d6847` | None for this physical ref |
+
+On 2026-11-30 `rust-v0.11.0` was rebuilt on a new builder through the same pinned recipe. The result passes static verification but is a different file (17,972,316 bytes, SHA-256 `660dcc106e52177a377161ae6853a0d03588dc4beee851e1a1d5158a9f223552`): builds are byte-identical only within one builder, because source paths are embedded. The completed evidence above belongs to the binary named in the table.
+
+The `rust-v0.4.0` canary result does not complete the other 43 physical refs in
+Family 01. The `rust-v0.11.0` canary result unlocks only its exact version-bound
+recipe. The other 16 Family 02 refs remain fail-closed until version-correct
+recipe variants are built and verified.
+
+## Evidence required per ref
+
+Each row in the generated TSV must contain:
+
+| Field | Required evidence |
+| --- | --- |
+| `ref` | Exact physical `rust-v*` ref name |
+| `tag_object` | Object ID stored by the tag ref |
+| `commit` | Peeled source commit built |
+| `source_version` | Workspace package version after lock normalization |
+| `patch_family` | Named, versioned compatibility patch family |
+| `compiler_commit` | Exact patched Rust compiler source commit |
+| `build_status` | Successful locked `i686-apple-darwin` release build |
+| `binary_sha256` | Hash of the exact binary tested |
+| `macho_status` | i386, minimum 10.6, and no forbidden unresolved symbols |
+| `runtime_host` | Real Snow Leopard machine identity and OS build |
+| `version_status` | `codex --version` exited zero and matched the ref version |
+| `help_status` | `codex --help` exited zero with nonempty output |
+| `functional_status` | Version-appropriate noninteractive functional probe |
+| `log_paths` | Immutable build and runtime logs for the row |
+
+No row may be marked complete from `cargo check`, a successful link alone, another tag at the same commit, or emulation-only execution. Exact-commit deduplication can reuse compilation artifacts, but every physical ref must still have an explicit row and version-output evidence.
+
+## Global completion gates
+
+1. Reinventory the official repository and prove that matrix ref count and set equal the current physical `rust-v*` ref set.
+2. Require every row to have all evidence fields above and no pending, skipped, or expected-failure state.
+3. Recompute every stored binary hash before publication.
+4. Run the complete runtime batch on the real Mac OS X 10.6.8 host, not QEMU alone.
+5. Publish the patch families, toolchain commit, scripts, matrix, and logs without credentials, Apple SDK files, Cargo caches, or proprietary binaries.

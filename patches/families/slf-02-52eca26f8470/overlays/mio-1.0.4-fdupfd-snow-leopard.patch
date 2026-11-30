@@ -1,0 +1,17 @@
+diff --git a/src/sys/unix/selector/kqueue.rs b/src/sys/unix/selector/kqueue.rs
+--- a/src/sys/unix/selector/kqueue.rs
++++ b/src/sys/unix/selector/kqueue.rs
+@@ -86,3 +86,12 @@ impl Selector {
+     pub fn try_clone(&self) -> io::Result<Selector> {
+-        self.kq.try_clone().map(|kq| Selector {
++        // OwnedFd::try_clone uses F_DUPFD_CLOEXEC, which Snow Leopard's
++        // kernel does not implement. Keep the same close-on-exec contract
++        // with its supported two-step sequence.
++        let fd = syscall!(fcntl(self.kq.as_raw_fd(), libc::F_DUPFD, 0))?;
++        if let Err(error) = syscall!(fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC)) {
++            unsafe { libc::close(fd) };
++            return Err(error);
++        }
++        let kq = unsafe { OwnedFd::from_raw_fd(fd) };
++        Ok(Selector {
+             // It's the same selector, so we use the same id.

@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "family_id": "slf-02-52eca26f8470",
+  "release_ref": "rust-v0.11.0",
+  "release_commit": "c3e5de0e13a6013a5e4af25e853282065c74f2c1",
+  "crates": {
+    "mio": {
+      "version": "1.0.4",
+      "archive_sha256": "78bed444cc8a2160f01cbcf811ef18cac863ad68ae8ca62092e8db51d51c761c",
+      "target": "src/sys/unix/selector/kqueue.rs",
+      "target_sha256": "bf661c46508d1af3d1de87a16774549db519b65b0c09766d14cab58158c776d0",
+      "patch": "mio-1.0.4-fdupfd-snow-leopard.patch"
+    },
+    "tokio": {
+      "version": "1.46.1",
+      "archive_sha256": "0cc3a2344dafbe23a245241fe8b09735b521110d30fcefbbd5feb1797ca35d17",
+      "target": "src/runtime/signal/mod.rs",
+      "target_sha256": "7cae37626477a94dfe683df137b6bc669ef023b626c9e7e2c7af850769d9e5a2",
+      "patch": "tokio-1.46.1-fdupfd-snow-leopard.patch"
+    },
+    "ring": {
+      "version": "0.17.14",
+      "archive_sha256": "a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7",
+      "reuse": "patches/latest/ring-i686-apple-darwin.patch"
+    },
+    "security-framework": {
+      "version": "2.11.1",
+      "archive_sha256": "897b2245f0b511c87893af39b033e5ca9cce68824c4d7e7630b5a1d339658d02",
+      "reuse": "patches/security-framework/src/secure_transport.rs"
+    }
+  }
+}

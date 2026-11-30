@@ -1,0 +1,139 @@
+diff --git a/codex-rs/Cargo.lock b/codex-rs/Cargo.lock
+--- a/codex-rs/Cargo.lock
++++ b/codex-rs/Cargo.lock
+@@ -586,4 +586,4 @@ checksum = "e9b18233253483ce2f65329a24072ec414db782531bdbb7d0bbc4bd2ce6b7e21"
+ [[package]]
+ name = "codex-ansi-escape"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -595,4 +595,4 @@ dependencies = [
+ [[package]]
+ name = "codex-apply-patch"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -608,4 +608,4 @@ dependencies = [
+ [[package]]
+ name = "codex-arg0"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -620,4 +620,4 @@ dependencies = [
+ [[package]]
+ name = "codex-chatgpt"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -636,4 +636,4 @@ dependencies = [
+ [[package]]
+ name = "codex-cli"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -657,4 +657,4 @@ dependencies = [
+ [[package]]
+ name = "codex-common"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -667,4 +667,4 @@ dependencies = [
+ [[package]]
+ name = "codex-core"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -720,4 +720,4 @@ dependencies = [
+ [[package]]
+ name = "codex-exec"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -741,4 +741,4 @@ dependencies = [
+ [[package]]
+ name = "codex-execpolicy"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -761,4 +761,4 @@ dependencies = [
+ [[package]]
+ name = "codex-file-search"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -774,4 +774,4 @@ dependencies = [
+ [[package]]
+ name = "codex-linux-sandbox"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -789,4 +789,4 @@ dependencies = [
+ [[package]]
+ name = "codex-login"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -801,4 +801,4 @@ dependencies = [
+ [[package]]
+ name = "codex-mcp-client"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -814,4 +814,4 @@ dependencies = [
+ [[package]]
+ name = "codex-mcp-server"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -840,4 +840,4 @@ dependencies = [
+ [[package]]
+ name = "codex-tui"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -982,4 +982,4 @@ dependencies = [
+ [[package]]
+ name = "core_test_support"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -2636,4 +2636,4 @@ dependencies = [
+ [[package]]
+ name = "mcp-types"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -2644,4 +2644,4 @@ dependencies = [
+ [[package]]
+ name = "mcp_test_support"
+-version = "0.0.0"
++version = "0.11.0"
+ dependencies = [
+@@ -2709,6 +2709,4 @@ dependencies = [
+ [[package]]
+ name = "mio"
+ version = "1.0.4"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "78bed444cc8a2160f01cbcf811ef18cac863ad68ae8ca62092e8db51d51c761c"
+ dependencies = [
+@@ -3645,6 +3643,4 @@ dependencies = [
+ [[package]]
+ name = "ring"
+ version = "0.17.14"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7"
+ dependencies = [
+@@ -3920,6 +3916,4 @@ dependencies = [
+ [[package]]
+ name = "security-framework"
+ version = "2.11.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "897b2245f0b511c87893af39b033e5ca9cce68824c4d7e7630b5a1d339658d02"
+ dependencies = [
+@@ -4639,6 +4633,4 @@ dependencies = [
+ [[package]]
+ name = "tokio"
+ version = "1.46.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "0cc3a2344dafbe23a245241fe8b09735b521110d30fcefbbd5feb1797ca35d17"
+ dependencies = [

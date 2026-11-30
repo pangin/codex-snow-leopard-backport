@@ -1,0 +1,11 @@
+diff --git a/codex-rs/Cargo.toml b/codex-rs/Cargo.toml
+--- a/codex-rs/Cargo.toml
++++ b/codex-rs/Cargo.toml
+@@ -45,3 +45,7 @@ codegen-units = 1
+ [patch.crates-io]
+ # ratatui = { path = "../../ratatui" }
+ ratatui = { git = "https://github.com/nornagon/ratatui", branch = "nornagon-v0.29.0-patch" }
++ring = { path = "patches/ring" }
++security-framework = { path = "patches/security-framework" }
++mio = { path = "patches/mio" }
++tokio = { path = "patches/tokio" }

@@ -1,0 +1,31 @@
+diff --git a/src/runtime/signal/mod.rs b/src/runtime/signal/mod.rs
+--- a/src/runtime/signal/mod.rs
++++ b/src/runtime/signal/mod.rs
+@@ -42,6 +42,5 @@ impl Driver {
+     /// Creates a new signal `Driver` instance that delegates wakeups to `park`.
+     pub(crate) fn new(io: io::Driver, io_handle: &io::Handle) -> std_io::Result<Self> {
+-        use std::mem::ManuallyDrop;
+         use std::os::unix::io::{AsRawFd, FromRawFd};
+ 
+         // NB: We give each driver a "fresh" receiver file descriptor to avoid
+@@ -69,6 +68,17 @@ impl Driver {
+         // safety: there is nothing unsafe about this, but the `from_raw_fd` fn is marked as unsafe.
+-        let original =
+-            ManuallyDrop::new(unsafe { std::os::unix::net::UnixStream::from_raw_fd(receiver_fd) });
+-        let mut receiver = UnixStream::from_std(original.try_clone()?);
++        // UnixStream::try_clone uses F_DUPFD_CLOEXEC, which Snow Leopard's
++        // kernel does not implement. Preserve close-on-exec with the legacy
++        // F_DUPFD plus F_SETFD sequence instead.
++        let cloned_fd = unsafe { libc::fcntl(receiver_fd, libc::F_DUPFD, 0) };
++        if cloned_fd < 0 {
++            return Err(std_io::Error::last_os_error());
++        }
++        if unsafe { libc::fcntl(cloned_fd, libc::F_SETFD, libc::FD_CLOEXEC) } < 0 {
++            let error = std_io::Error::last_os_error();
++            unsafe { libc::close(cloned_fd) };
++            return Err(error);
++        }
++        let cloned = unsafe { std::os::unix::net::UnixStream::from_raw_fd(cloned_fd) };
++        let mut receiver = UnixStream::from_std(cloned);
+ 
+         io_handle.register_signal_receiver(&mut receiver)?;

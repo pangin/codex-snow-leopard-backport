@@ -1,0 +1,13 @@
+diff --git a/codex-rs/Cargo.toml b/codex-rs/Cargo.toml
+--- a/codex-rs/Cargo.toml
++++ b/codex-rs/Cargo.toml
+@@ -40,3 +40,9 @@ strip = "symbols"
+ 
+ # See https://github.com/openai/codex/issues/1411 for details.
+ codegen-units = 1
++
++[patch.crates-io]
++ring = { path = "patches/ring" }
++security-framework = { path = "patches/security-framework" }
++mio = { path = "patches/mio" }
++tokio = { path = "patches/tokio" }
