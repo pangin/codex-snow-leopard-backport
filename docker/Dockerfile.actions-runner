@@ -1,0 +1,40 @@
+# Self-hosted GitHub Actions runner for the `backport` job of
+# .github/workflows/codex-new-release.yml.
+#
+# It adds the runner to the builder image (Dockerfile.rust-bootstrap), so a
+# job sees exactly the tools a manual build uses. The patched Rust toolchains,
+# OSXCross and the Mac OS X 10.6 SDK are mounted at run time and never baked
+# into the image.
+ARG BUILDER_IMAGE=codex-sl-cross:rust-bootstrap-noble
+FROM ${BUILDER_IMAGE}
+
+# The release notes of each runner version list this checksum.
+ARG RUNNER_VERSION=2.338.2
+ARG RUNNER_SHA256=baebf204307bac6193480852732f0aba2ae97b6c5597c244f4d5558390147c40
+# Optional Ubuntu mirror for the runner's few system libraries, for a builder
+# that cannot reach archive.ubuntu.com, e.g. http://kr.archive.ubuntu.com/ubuntu/
+# Packages are still verified against the archive's signing keys.
+ARG APT_MIRROR=
+
+RUN if [ -n "$APT_MIRROR" ]; then \
+        sed -i -E "s#http://(archive|security)\.ubuntu\.com/ubuntu/?#${APT_MIRROR}#" \
+            /etc/apt/sources.list.d/ubuntu.sources; \
+    fi \
+    && mkdir -p /opt/actions-runner \
+    && curl -fsSL -o /tmp/actions-runner.tar.gz \
+        "https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz" \
+    && echo "${RUNNER_SHA256}  /tmp/actions-runner.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/actions-runner.tar.gz -C /opt/actions-runner \
+    && rm /tmp/actions-runner.tar.gz \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive /opt/actions-runner/bin/installdependencies.sh \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY docker/actions-runner-entrypoint.sh /usr/local/bin/actions-runner-entrypoint.sh
+RUN chmod 0755 /usr/local/bin/actions-runner-entrypoint.sh
+
+# The runner refuses to start as root without this. The container is the
+# isolation boundary: it sees only the mounted build volume.
+ENV RUNNER_ALLOW_RUNASROOT=1
+WORKDIR /opt/actions-runner
+ENTRYPOINT ["/usr/local/bin/actions-runner-entrypoint.sh"]

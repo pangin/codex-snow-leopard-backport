@@ -1,0 +1,508 @@
+{
+  "schema": "codex-snow-leopard-recipe-v1",
+  "recipe_id": "latest-slf17-rust1.95.0-90a43c7a",
+  "family_id": "slf-17-fcb79d629907",
+  "family_signature_sha256": "fcb79d629907c7cc277e48fb0b6b4651b322c092828d62ae1a125105b813c9cd",
+  "canary": {
+    "ref": "rust-v0.157.1",
+    "tag_object": "ac0e23e5232692b95268583c8278c50b8c436d2b",
+    "commit": "36650394c5b38c2990ccf2a3457165ca3e9d9726"
+  },
+  "target": {
+    "triple": "i686-apple-darwin",
+    "minimum_macos": "10.6",
+    "rust_pin": "1.95.0",
+    "compiler_commit": "59807616e1fa2540724bfbac14d7976d7e4a3860",
+    "compiler_patch_sha256": "004520c38675abb331031901a2eb3c8934c7ea805c6289195269468079e8b850"
+  },
+  "patch_selection": {
+    "snow_leopard_api_patch": "codex-snow-leopard-api-macos-child.patch",
+    "rustls_auth_patch": "codex-snow-leopard-rustls-auth-modern.patch",
+    "autorelease_patch": "codex-macos-autorelease-pool-modern.patch",
+    "verification": "feature-patches"
+  },
+  "scripts": [
+    {
+      "path": "scripts/build-latest-cross.sh",
+      "sha256": "f1e62e956374a9e80bca1c1c85c138a8ed2f870b08d942c054adc21dc7e4c6f1"
+    },
+    {
+      "path": "scripts/build-latest-release.sh",
+      "sha256": "e17f0e7bb7edd97af5337baa8584804325f660e5f2231decf0e24a9c3df9906e"
+    },
+    {
+      "path": "scripts/exclude-x86-from-macos-cfg.py",
+      "sha256": "429364fc80da7b368ee2731cb51d4de16ccecf6c10b9f470544b368c97f2b3d4"
+    },
+    {
+      "path": "scripts/fetch-latest-deps.sh",
+      "sha256": "76387f5f1ca63a047daa9489a25e2660d7769599fdddfa778ad930e788831bd4"
+    },
+    {
+      "path": "scripts/latest-toolchain.sh",
+      "sha256": "5af778dc5bccce6d1c3a6955d223acf699f9274cf055635b12e60a55dedf60a8"
+    },
+    {
+      "path": "scripts/lock-local-crates.py",
+      "sha256": "41388726035c037e94537bebdf0e7d5783ac48c15e7e909d3a42508b4ad76c3c"
+    },
+    {
+      "path": "scripts/memory-governor.py",
+      "sha256": "91b110776fd9423546cc179a6639b62da5d7fe5974d1f9b9e173f2e9eb50cd0c"
+    },
+    {
+      "path": "scripts/stage-latest-cross.sh",
+      "sha256": "a5dac1ac1ce4f8c685c24f45b31628b034054fe597325e98bdb321eb30357536"
+    },
+    {
+      "path": "scripts/stage-latest-release.sh",
+      "sha256": "cae3476b598bdd24874afcb7be599bb057a370e8b32892796a0e414ba38a9160"
+    },
+    {
+      "path": "scripts/verify-snow-leopard-binary.sh",
+      "sha256": "23e807b4d5b7c4ce2616d962390e1413b5469e67d6d5e2445fc9509c75d3d309"
+    }
+  ],
+  "patches": [
+    {
+      "path": "compat/acl_permset_mask.c",
+      "sha256": "21bc2420441ed161e7e10257716da5c8c68f475742a173efb75c94cf763ebc8b"
+    },
+    {
+      "path": "compat/at_family.c",
+      "sha256": "b3e0e4188e8978157d6621ecbbdbc1a81586bb912102815a485dc4a9d0dc0d85"
+    },
+    {
+      "path": "compat/codex_sl_compat.h",
+      "sha256": "512744f2e0bf1d3963294e0929abefc3c5e2b9b34663bb0387fd14d4909a704d"
+    },
+    {
+      "path": "compat/getentropy.c",
+      "sha256": "a2bc84c77f677a03ce8a220f58343b67f4a214b98a3151fb13d8e86a97440bc6"
+    },
+    {
+      "path": "patches/latest/aws-lc-no-asm-profile.patch",
+      "sha256": "4f9f845f68785d4885962235409a43130fcfe2b2a28a98ca69c2d636a46fe7e9"
+    },
+    {
+      "path": "patches/latest/codex-disable-code-mode-host-i686-macos.patch",
+      "sha256": "75258ef8e6c6a5d1b0c4a1b594f1193955c46a2f0bb3c2a43aadb34e3fbbb98e"
+    },
+    {
+      "path": "patches/latest/codex-i686-source.patch",
+      "sha256": "b540390c4bdd1b919a5a940acc7ece01232db05dfbac2d9c2e3ac07fd4f42d8d"
+    },
+    {
+      "path": "patches/latest/codex-macos-autorelease-pool-modern.patch",
+      "sha256": "c32bac72af3b6d1d976a71764e3f8ea256cc311febeb7010fb6be9f55efb516f"
+    },
+    {
+      "path": "patches/latest/codex-macos-autorelease-pool-native-roots-early.patch",
+      "sha256": "2493533fb0385265668aa0eebe47db1ebc22ccae7c6111fccbd1b51030d429bf"
+    },
+    {
+      "path": "patches/latest/codex-macos-autorelease-pool-native-roots.patch",
+      "sha256": "03ed01f8b4745ecefd24c61e952dbffcb033ac368d9e4eefe54fdb64956e7ac2"
+    },
+    {
+      "path": "patches/latest/codex-macos-autorelease-pool-network-policy.patch",
+      "sha256": "48fec418b7a0da326bd927e8af1cacb85dd0ba561fe72400a466a6230ccf9a67"
+    },
+    {
+      "path": "patches/latest/codex-macos-autorelease-pool.patch",
+      "sha256": "21293b7a7292ca561604b26d376804f34c3dc135310c9a9cfb03a27bb5348abb"
+    },
+    {
+      "path": "patches/latest/codex-snow-leopard-api-macos-child.patch",
+      "sha256": "1c769e5f8e7269fc99a47b005b05dc0e97841fb61f2ce2c6adba7670f1566dd2"
+    },
+    {
+      "path": "patches/latest/codex-snow-leopard-api-modern.patch",
+      "sha256": "2633441d90f77fa19bc8702565dbf1051d655a8f7052fb59732824d1e32d2b2e"
+    },
+    {
+      "path": "patches/latest/codex-snow-leopard-api-proxy-only.patch",
+      "sha256": "fd1796b77fbf6f4ae2e92260a369728fc65ddf9fc8987ae9caefaa463e9bc0a6"
+    },
+    {
+      "path": "patches/latest/codex-snow-leopard-api.patch",
+      "sha256": "f60144c0bc191a339211956119adb87cdfed3a70b86cdf6860936e3ba388c83f"
+    },
+    {
+      "path": "patches/latest/codex-snow-leopard-rustls-auth-modern.patch",
+      "sha256": "2b3dc6ed3672d9c05d6653bf58a3f9733020513ccf7d59d56e2c179b62fb5d96"
+    },
+    {
+      "path": "patches/latest/codex-snow-leopard-rustls-auth.patch",
+      "sha256": "a45707b363e3886e083528464d0df508a2f62e52d173b7f374c7f66284fb99b6"
+    },
+    {
+      "path": "patches/latest/codex-snow-leopard-user-verification-i686.patch",
+      "sha256": "beca2aff1e9c68b54fec3df962990b98c9e546aab4103a944478269fc651deed"
+    },
+    {
+      "path": "patches/latest/codex-snow-leopard-user-verification-modules.patch",
+      "sha256": "101164d3e1cd71db919f8120806a030e91a80001343220225a12470eb4a28500"
+    },
+    {
+      "path": "patches/latest/codex-snow-leopard-user-verification.patch",
+      "sha256": "456bc29371b413a248786147d9efe7c6eb0ea4c1e6fcd82eae24c9a34029352c"
+    },
+    {
+      "path": "patches/latest/manifest-legacy-crates.patch",
+      "sha256": "8894758697774b5c4a72b6fb52c6c0d249a62f4d0a38ea93e011170f91ede70c"
+    },
+    {
+      "path": "patches/latest/manifest-serial2.patch",
+      "sha256": "709c3e4192dadd69495390b28299c282b42100f28ae08061f5beb739d35ef9f7"
+    },
+    {
+      "path": "patches/latest/manifest-webbrowser.patch",
+      "sha256": "ced004f50476a2042b3d0d78f1e9f3e9e667d5fcc3891dd7ca35832bc036b19c"
+    },
+    {
+      "path": "patches/latest/mio-fdupfd-snow-leopard.patch",
+      "sha256": "38b5a416e3cdb099a3ce712044f07d16265ac6aef7d7bf641dc85590c55711e9"
+    },
+    {
+      "path": "patches/latest/ring-i686-apple-darwin.patch",
+      "sha256": "fd83cd858a02dd13b592e43648636de52e6099d6a23e5be337d089bf3a4f9529"
+    },
+    {
+      "path": "patches/latest/serial2/.cargo-ok",
+      "sha256": "afbf9d0f3560b0fd7795e81c42a0a79ee6b6fc67e064f77826aee642cad28d91"
+    },
+    {
+      "path": "patches/latest/serial2/.cargo_vcs_info.json",
+      "sha256": "ee1bf91f5fe126477d891ef4601f803d845e9f6092dfa1a6f4cd8d8236d10f91"
+    },
+    {
+      "path": "patches/latest/serial2/.editorconfig",
+      "sha256": "7e182718d9d51bd6f7e777d8c74de10603d188bab39867c2d11454731f49e31a"
+    },
+    {
+      "path": "patches/latest/serial2/.github/workflows/rust.yml",
+      "sha256": "806f19be1988d490575277e43b9ee193634c1f111e7ae169009e67ab0eb070e2"
+    },
+    {
+      "path": "patches/latest/serial2/.gitignore",
+      "sha256": "c1e953ee360e77de57f7b02f1b7880bd6a3dc22d1a69e953c2ac2c52cc52d247"
+    },
+    {
+      "path": "patches/latest/serial2/CHANGELOG",
+      "sha256": "c255a6250587ba72063acd814e5e082bbad957d406ef96f7e4f44477e728666e"
+    },
+    {
+      "path": "patches/latest/serial2/Cargo.lock",
+      "sha256": "b158ed31b8eeafc85d12eab1f5acc3b3a752ac2b500900e67c0d48e61f63b2c9"
+    },
+    {
+      "path": "patches/latest/serial2/Cargo.toml",
+      "sha256": "af26991700b13226d7d0ed48c730a5ef3038bfbd2bbda994a13934d8cfad8453"
+    },
+    {
+      "path": "patches/latest/serial2/Cargo.toml.orig",
+      "sha256": "e997010dae7e6053d25e53db1ed21e9037729d92101ec50dd94b5d3a66443790"
+    },
+    {
+      "path": "patches/latest/serial2/LICENSE-APACHE",
+      "sha256": "da4d60bfcfd15870aa69e0d0891796d7075a860c54e7b38ec5ccd353c66049ed"
+    },
+    {
+      "path": "patches/latest/serial2/LICENSE-BSD",
+      "sha256": "8db3a8bca21e298fa56df51250b723d4253755966a5c7a92f8027cdd3aaf5972"
+    },
+    {
+      "path": "patches/latest/serial2/README.md",
+      "sha256": "85101012b9947041185f68c43084ddce7ce7f40a43627e36e69b52574c0e5186"
+    },
+    {
+      "path": "patches/latest/serial2/README.tpl",
+      "sha256": "3af328b55e231e7eb661ff21ce9008cab4e1d950b0e0c66bdb266c8b90da38a1"
+    },
+    {
+      "path": "patches/latest/serial2/check-targets",
+      "sha256": "3273824231cdb995c88a390ab6570b97f6ca6550c1048b07361d24989e8f079c"
+    },
+    {
+      "path": "patches/latest/serial2/examples/list-ports.rs",
+      "sha256": "442394901c5f004e50bee10b7ffb9193e8cdfed801ff323e1a2698b8be23f8a8"
+    },
+    {
+      "path": "patches/latest/serial2/examples/rs485.rs",
+      "sha256": "ed1494e0d44d60b03ef6eb703af78c55ebf0ce4ac9681bffc2067dd606f3ae49"
+    },
+    {
+      "path": "patches/latest/serial2/examples/serial-cat.rs",
+      "sha256": "a471fe509238eb2d9903bd55b446584c4367ce985ffc8a6f597606acb344f61f"
+    },
+    {
+      "path": "patches/latest/serial2/rustfmt.toml",
+      "sha256": "e837ca94ebded737f695c7cd0cec3a17116624bfaaf9ea3529ab45afd268defb"
+    },
+    {
+      "path": "patches/latest/serial2/src/into_settings.rs",
+      "sha256": "4ae389e0c2bb0ccc841826a6f4f83112df23d9fab709088ec337934d4dfc60e7"
+    },
+    {
+      "path": "patches/latest/serial2/src/lib.rs",
+      "sha256": "dc422b7fd7dc9546cb17816738d743c56e74807ed98965b426b49c28a20e5532"
+    },
+    {
+      "path": "patches/latest/serial2/src/os.rs",
+      "sha256": "cf18eef738f8283fc84d779770f19f01984a55130f823b38aa8c8f84a28b942c"
+    },
+    {
+      "path": "patches/latest/serial2/src/rs4xx.rs",
+      "sha256": "7d0e8080611ccfe6cf87f4b64fecd916e178e90dab985469cb077d650dfff052"
+    },
+    {
+      "path": "patches/latest/serial2/src/serial_port.rs",
+      "sha256": "09dbdec9c610dc4909e3fcf33319525b32c9793d4a17f2078dfa2f4ce60e62d9"
+    },
+    {
+      "path": "patches/latest/serial2/src/settings.rs",
+      "sha256": "17b5c3a09bb8137fcdef725590b057de9e77509479e0b98c2103d1ec7aaa595f"
+    },
+    {
+      "path": "patches/latest/serial2/src/sys/mod.rs",
+      "sha256": "4d39bc687cf5511ce4025b024e986d2b7dc8c75345a365743e65731a2e79c61b"
+    },
+    {
+      "path": "patches/latest/serial2/src/sys/unix/apple.rs",
+      "sha256": "fd9e706b29c58478781b9bda3f6fb41b4bbc44933f78d2d4b74dacc2283ba0a5"
+    },
+    {
+      "path": "patches/latest/serial2/src/sys/unix/bsd.rs",
+      "sha256": "e2159a8b3297f76e756b7c8fa9d45446f5ba7099565d6e67476122d23282e9b5"
+    },
+    {
+      "path": "patches/latest/serial2/src/sys/unix/linux/mod.rs",
+      "sha256": "56b27b0a9bc9d715f4aca4e006e924a3b0eee52b40f3495427f7d45f5562d263"
+    },
+    {
+      "path": "patches/latest/serial2/src/sys/unix/linux/rs4xx.rs",
+      "sha256": "88ba7d11a1a41522f50bdef6131777e35c1b05bdbfc591d41fb44cb5e3b26702"
+    },
+    {
+      "path": "patches/latest/serial2/src/sys/unix/mod.rs",
+      "sha256": "5666b64635a57d45d92ffdfa8e792df264e25871d5dff7faea08994db9fb8ed9"
+    },
+    {
+      "path": "patches/latest/serial2/src/sys/unix/other.rs",
+      "sha256": "0e7d3d46465e043da612d3743b7ce33ca652b702bce96093080f1b3d9c404f13"
+    },
+    {
+      "path": "patches/latest/serial2/src/sys/unix/solarish.rs",
+      "sha256": "3186f8928980ade37b162685a2c7d293cce400b23d8a7da5bd7bb6e86f4bb321"
+    },
+    {
+      "path": "patches/latest/serial2/src/sys/windows/mod.rs",
+      "sha256": "3199919ac165798447c955d74dfcaa1c26e182d46fe9b0cfe64bb40309dabc57"
+    },
+    {
+      "path": "patches/latest/serial2/tests/assert_traits.rs",
+      "sha256": "7d6d2692712db262fc8945cea03ec5294ec169a4b80b9db83062ac7b8a3c8af4"
+    },
+    {
+      "path": "patches/latest/serial2/tests/conversions.rs",
+      "sha256": "e92e8e636a3ec71c2a44783ff43bb10040bbcec6bb4f254cac8dc9222bb4c1d9"
+    },
+    {
+      "path": "patches/latest/serial2/tests/pair.rs",
+      "sha256": "be8b78e402b93b77cfa35b2e4cc7c505384b3035fdd4d899aa6a2ff4dcf443e4"
+    },
+    {
+      "path": "patches/latest/serial2/tests/serde.rs",
+      "sha256": "a6005db4997502fc6e2ef7cba53fd1858bf1802b83d366971d8eb745e8fee0ff"
+    },
+    {
+      "path": "patches/latest/tokio-fdupfd-snow-leopard.patch",
+      "sha256": "57d548e00133d4809d1d638acba636ebbde7b89a3a14e90da8665827fc1c8655"
+    },
+    {
+      "path": "patches/latest/webbrowser/.cargo-ok",
+      "sha256": "afbf9d0f3560b0fd7795e81c42a0a79ee6b6fc67e064f77826aee642cad28d91"
+    },
+    {
+      "path": "patches/latest/webbrowser/.cargo_vcs_info.json",
+      "sha256": "463caa49b8a61d2d1c9e15a33c5fe8bc33475a720b15d4150c9e2a2f894f1759"
+    },
+    {
+      "path": "patches/latest/webbrowser/.github/workflows/android.yaml",
+      "sha256": "af1c2ff9f50d0173feefe9b367b7d5a0850d984d4185b587a40b67e1bf6d59c6"
+    },
+    {
+      "path": "patches/latest/webbrowser/.github/workflows/ios.yaml",
+      "sha256": "345a3aba1e11b342a66b100f32c176781cc0ba904606fdfd31bdf52c386d3b45"
+    },
+    {
+      "path": "patches/latest/webbrowser/.github/workflows/linux.yaml",
+      "sha256": "7b87d75005ff657b2d074daf370e91ae508dc3b3bd180f452ce80acf72f1b9f0"
+    },
+    {
+      "path": "patches/latest/webbrowser/.github/workflows/macos.yaml",
+      "sha256": "fbbd165f493c70e0d7ec2893a630ad9849173843d8ec46a509a5a39fcf4498ac"
+    },
+    {
+      "path": "patches/latest/webbrowser/.github/workflows/release.yaml",
+      "sha256": "0633d3c9969308e16da6187794af3422aedf9d4a9039e1b107e74e0eb850565d"
+    },
+    {
+      "path": "patches/latest/webbrowser/.github/workflows/wasm.yaml",
+      "sha256": "3442759213a35b4bd07da593a4c6e88af4a213b79734c6ec6e5b265b27f3fefc"
+    },
+    {
+      "path": "patches/latest/webbrowser/.github/workflows/windows.yaml",
+      "sha256": "4be0e3eb7d20b2e59aeab26450e4e72429661d78daf4a4007754f4e0e8fde8f1"
+    },
+    {
+      "path": "patches/latest/webbrowser/.gitignore",
+      "sha256": "3324c8eeb955375c3e35100163086f385af578213808201e59083cb5f0922aa7"
+    },
+    {
+      "path": "patches/latest/webbrowser/CHANGELOG.md",
+      "sha256": "08e9cc79d4620adf86907f2cf0dd76d1de1745a6e43c0415ac0475325d1670be"
+    },
+    {
+      "path": "patches/latest/webbrowser/Cargo.lock",
+      "sha256": "4b26f2286a829b6afb51ae5ce661f7cb0fc7f03f0a3df958728f2374a6ace8a3"
+    },
+    {
+      "path": "patches/latest/webbrowser/Cargo.toml",
+      "sha256": "1b9ec0e1bd24dff9a3a24fcbb4eee8c26e7be99e7701644c960c72958efea9d4"
+    },
+    {
+      "path": "patches/latest/webbrowser/Cargo.toml.orig",
+      "sha256": "1aa7364e4bf661e622414cbab12fbf73300824a426a08586910de4cf05f9778c"
+    },
+    {
+      "path": "patches/latest/webbrowser/LICENSE-APACHE",
+      "sha256": "b0f7d40eaa9577d99132579866bf1eaf448577dc737582b8a34f1b3e7fab8994"
+    },
+    {
+      "path": "patches/latest/webbrowser/LICENSE-MIT",
+      "sha256": "7f0f4f8802c102d35110806d1755b7681127575b644f64750810cc47fa78df5b"
+    },
+    {
+      "path": "patches/latest/webbrowser/README.md",
+      "sha256": "996710f521f95ae2abe64179198967af97b1a4892627161a822143f50bb19606"
+    },
+    {
+      "path": "patches/latest/webbrowser/SECURITY.md",
+      "sha256": "d68abc3cddec913fd946f71e2758b7eb8671b756de67ee8b66a398436b147f4f"
+    },
+    {
+      "path": "patches/latest/webbrowser/src/android.rs",
+      "sha256": "c275b180de62f72d91b08ceddb54a0eadf72f117731e9fdf5e49c52c776af31c"
+    },
+    {
+      "path": "patches/latest/webbrowser/src/common.rs",
+      "sha256": "c556a6ea667c201d81d0eb16766ae7aba8fa9b72cee0ea7f45fb7a82957bfe30"
+    },
+    {
+      "path": "patches/latest/webbrowser/src/ios.rs",
+      "sha256": "38979b8f4ad47a422b3668b8406cc240961cca78e1cd68f0d9784e16f7d5fa74"
+    },
+    {
+      "path": "patches/latest/webbrowser/src/lib.rs",
+      "sha256": "6f9f8e8184d8091ffe07ca98a115558eac5791c94acb5a8b98293348792de32d"
+    },
+    {
+      "path": "patches/latest/webbrowser/src/macos.rs",
+      "sha256": "6861a0010264db6e84144345ef30f0ddcee0ac3bb5d3c94b2784037981e768b2"
+    },
+    {
+      "path": "patches/latest/webbrowser/src/unix.rs",
+      "sha256": "96e835324ccc393b116659c59781c5d28698a0f8356db9df986b8bafbc3fab55"
+    },
+    {
+      "path": "patches/latest/webbrowser/src/wasm.rs",
+      "sha256": "72a2ccf4134af12cbb383a5d5fc7d0f6a89249bcb1c1ee313e334499b43a127a"
+    },
+    {
+      "path": "patches/latest/webbrowser/src/windows.rs",
+      "sha256": "aaa1660e9cc039db3edff1e78d2f0f80e9a7c7a3b9f5c24ae32d103884243aef"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/common.rs",
+      "sha256": "e649dcee6a8bfef25a7e4eb8dd65fc9fcfd2ab3d1dd8b4543ac0c6fe2e4ec307"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test-ios-app/.gitignore",
+      "sha256": "e44070b26da060e6c839f327455cf85e724878e41fbf6a7f67ca71b34b698d0a"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test-ios-app/test-ios-app.xcodeproj/project.pbxproj",
+      "sha256": "00188036d84b6541b039542c2bb9b47c1d9d1a8d0ae74c00145e7159df9cbb89"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test-ios-app/test-ios-app/Assets.xcassets/AccentColor.colorset/Contents.json",
+      "sha256": "9af65086fa30b49252fae1a1225731691de794f7775af74d71befeb507d12b7c"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test-ios-app/test-ios-app/Assets.xcassets/AppIcon.appiconset/Contents.json",
+      "sha256": "1afeeb2a88f3b42f0083e71392b49747308b346639c4413e7199e3e9b506598e"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test-ios-app/test-ios-app/Assets.xcassets/Contents.json",
+      "sha256": "0fd49ba3c3585c709678e0046a821c3c60685ec7063720d30d3a3448be3a208b"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test-ios-app/test-ios-app/ContentView.swift",
+      "sha256": "a39612c855ef706a29eef3c1447e41a4f317b9871ac77910f75045062084a85b"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test-ios-app/test-ios-app/Preview Content/Preview Assets.xcassets/Contents.json",
+      "sha256": "0fd49ba3c3585c709678e0046a821c3c60685ec7063720d30d3a3448be3a208b"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test-ios-app/test-ios-app/Test-Glue-Header.h",
+      "sha256": "d680c6ab6c737d0a127936663a19f0e1490e9545adc95408d6f261e55608c5e2"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test-ios-app/test-ios-app/TestGlueInterface.swift",
+      "sha256": "feff0d3568f838a383fc0f93c68e86eb96bcf832fa1c83f18288abafacae722c"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test-ios-app/test-ios-app/test_ios_appApp.swift",
+      "sha256": "7d3f302a6c13a784be6bdbd1e2458d8070ac31b37952e4d1c9efed6c8df31831"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test_android.rs",
+      "sha256": "7c6e11177921b2239e4bc0fff9d796f2b1175d55be3f4ce170a182ded94f6eac"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test_ios.rs",
+      "sha256": "d63c55969d2953a4d4c05b79910199e22462cb7b551f37f76d2669276b62263a"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test_macos.rs",
+      "sha256": "3e27fa4cfb9c8c3ff895ea04edd25ce7a93545b155a43e58c801402e96f411c3"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test_unix.rs",
+      "sha256": "d517c019b27fa81ae62ce29ec478f168805ecf8f301c18a68fa1ca3182ccb262"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test_wasm.rs",
+      "sha256": "93bedbb61527a41910e86cf0ed3565d82ecff534c8024afeab2035f6421b7502"
+    },
+    {
+      "path": "patches/latest/webbrowser/tests/test_windows.rs",
+      "sha256": "b6134f55bc395daf85664481a3fddb4ed54bc5d234a0a8b284bf88290b629307"
+    },
+    {
+      "path": "patches/security-framework/src/secure_transport.rs",
+      "sha256": "84782ef356adb697f810b8fa5d94e90c97f2595b8dde35ae86b682e5273677b3"
+    }
+  ],
+  "patched_packages": [
+    "mio@1.2.0",
+    "ring@0.17.14",
+    "security-framework@2.11.1",
+    "serial2@0.2.33",
+    "tokio@1.52.3",
+    "webbrowser@1.2.4"
+  ]
+}

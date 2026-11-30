@@ -1,0 +1,116 @@
+"""Safety properties of the scripts that reach the Mac and GitHub."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DEVICE = ROOT / "scripts" / "run-device-checks.sh"
+RUNNER = ROOT / "scripts" / "automation" / "start-runner.sh"
+ENTRYPOINT = ROOT / "docker" / "actions-runner-entrypoint.sh"
+HOSTKEY = "SHA256:" + "A" * 43
+
+
+def code(path: Path) -> str:
+    """The script without its comment lines."""
+    return "\n".join(
+        line for line in path.read_text(encoding="utf-8").splitlines()
+        if not line.lstrip().startswith("#")
+    )
+
+
+class DeviceChecks(unittest.TestCase):
+    def test_never_authenticates_and_never_prompts(self) -> None:
+        script = code(DEVICE)
+        # No password, password file or private key is ever handed to PuTTY.
+        for option in ("-pw", "-pwfile", "-i ", "-agent", "-A "):
+            self.assertNotIn(f" {option}", script, option)
+        # Every Plink and PSCP call is non-interactive, so a missing session
+        # fails instead of asking for a password.
+        calls = re.findall(r'^\s*(?:if !\s+)?"\$(?:plink|pscp)" [^\n]*', script, re.M)
+        self.assertEqual(len(calls), 4, calls)
+        for call in calls:
+            self.assertIn("-batch", call, call)
+        self.assertIn('-shareexists "$CODEX_SL_DEVICE"', script)
+
+    def test_installs_only_after_every_check_passed_and_a_rollback_copy_exists(self) -> None:
+        script = code(DEVICE)
+        refusal = script.index('if [[ "$failures" -ne 0 ]]; then')
+        stop_without_install = script.index('[[ -n "$rollback_dir" ]] || exit 0')
+        rollback_verified = script.index('if [[ "$kept_sha" != "$current_sha" ]]; then')
+        install = script.index("install-on-snow-leopard.sh' '$remote_binary'")
+        self.assertLess(refusal, stop_without_install)
+        self.assertLess(stop_without_install, rollback_verified)
+        self.assertLess(rollback_verified, install)
+        # The checks run from the candidate's own directory with isolated homes.
+        self.assertIn('remote_dir="codex-candidates/$version-${sha:0:12}"', script)
+        self.assertNotIn(".codex", script)
+
+    def test_logs_kept_on_this_machine_are_redacted(self) -> None:
+        script = code(DEVICE)
+        self.assertIn("redact > \"$log_dir/$name.log\"", script)
+        for pattern in ("https?://", "sk-[A-Za-z0-9_-]+", "<CODE_REDACTED>"):
+            self.assertIn(pattern, script)
+
+    def test_rejects_bad_arguments_before_touching_the_network(self) -> None:
+        git_bash = Path("C:/Program Files/Git/bin/bash.exe")
+        bash = str(git_bash) if os.name == "nt" and git_bash.is_file() else shutil.which("bash")
+        if not bash:
+            self.skipTest("Bash unavailable")
+        cases = (
+            ({"CODEX_SL_DEVICE": "user@host", "CODEX_SL_DEVICE_HOSTKEY": HOSTKEY},
+             [DEVICE.as_posix(), "missing-binary", "0.172.0", "logs"], "missing candidate binary"),
+            ({"CODEX_SL_DEVICE": "user@host", "CODEX_SL_DEVICE_HOSTKEY": HOSTKEY},
+             [DEVICE.as_posix(), DEVICE.as_posix(), "v0.172", "logs"], "invalid version"),
+            ({"CODEX_SL_DEVICE": "user@host;rm", "CODEX_SL_DEVICE_HOSTKEY": HOSTKEY},
+             [DEVICE.as_posix(), DEVICE.as_posix(), "0.172.0", "logs"], "invalid device address"),
+            ({"CODEX_SL_DEVICE": "user@host", "CODEX_SL_DEVICE_HOSTKEY": "SHA256:short"},
+             [DEVICE.as_posix(), DEVICE.as_posix(), "0.172.0", "logs"], "invalid device address"),
+            ({"CODEX_SL_DEVICE": "user@host", "CODEX_SL_DEVICE_HOSTKEY": HOSTKEY},
+             [DEVICE.as_posix(), DEVICE.as_posix(), "0.172.0"], "usage:"),
+        )
+        for extra, arguments, message in cases:
+            with self.subTest(message=message, arguments=arguments[1:]):
+                environment = {k: v for k, v in os.environ.items() if not k.startswith("CODEX_SL_")}
+                result = subprocess.run(
+                    [bash, *arguments], env=environment | extra | {"PUTTY_DIR": "/nonexistent"},
+                    capture_output=True, text=True, check=False, timeout=30,
+                )
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn(message, result.stderr)
+
+
+class RunnerScripts(unittest.TestCase):
+    def test_the_registration_token_never_reaches_a_log_or_the_container_settings(self) -> None:
+        launcher, entrypoint = code(RUNNER), code(ENTRYPOINT)
+        # The token goes from gh straight into a private file.
+        self.assertIn('> "$state/registration-token"', launcher)
+        self.assertIn("umask 077", launcher)
+        self.assertNotIn("RUNNER_TOKEN=", launcher)
+        self.assertNotRegex(launcher, r"echo[^\n]*token\)")
+        # The container reads the file, deletes it, and never exports the value.
+        read = entrypoint.index('registration_token=$(tr -d')
+        removed = entrypoint.index('rm -f -- "$RUNNER_TOKEN_FILE"')
+        registered = entrypoint.index("./config.sh")
+        self.assertLess(read, removed)
+        self.assertLess(removed, registered)
+        self.assertNotIn("export registration_token", entrypoint)
+        self.assertNotIn("set -x", launcher + entrypoint)
+
+    def test_the_builder_is_confined_and_capped(self) -> None:
+        launcher = code(RUNNER)
+        self.assertIn('--memory "${CODEX_SL_RUNNER_MEMORY:-11g}"', launcher)
+        self.assertIn(':/mnt/d/codex-snowleopard-build:ro"', launcher)
+        self.assertNotIn("--privileged", launcher)
+        self.assertNotIn("docker.sock", launcher)
+        self.assertEqual(launcher.count(" -v "), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

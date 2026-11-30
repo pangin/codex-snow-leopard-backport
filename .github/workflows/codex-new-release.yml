@@ -1,0 +1,594 @@
+name: Codex Snow Leopard release monitor
+
+on:
+  schedule:
+    # Avoid the start of the hour, when scheduled Actions are most delayed.
+    - cron: "37 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Detect and report without advancing durable state
+        type: boolean
+        default: true
+      bootstrap_policy:
+        description: How an empty monitor treats the existing upstream history
+        type: choice
+        options:
+          - baseline
+          - report-all
+        default: baseline
+      run_backport:
+        description: Build the exact target or bounded pending batch
+        type: boolean
+        default: false
+      target_ref:
+        description: Optional exact physical tag, for example rust-v0.155.1
+        type: string
+        required: false
+      physical_receipt_base64:
+        description: Base64 schema-v2 receipt exported after physical 10.6.8 verification
+        type: string
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: codex-snow-leopard-release-monitor
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: Inventory, classify, and route official physical tags
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      accepted: ${{ steps.compare.outputs.accepted }}
+      persist_state: ${{ steps.compare.outputs.persist_state }}
+      has_new: ${{ steps.compare.outputs.has_new }}
+      new_count: ${{ steps.compare.outputs.new_count }}
+      selected_ref: ${{ steps.compare.outputs.selected_ref }}
+      selected_tag_object: ${{ steps.compare.outputs.selected_tag_object }}
+      selected_commit: ${{ steps.compare.outputs.selected_commit }}
+      build_count: ${{ steps.compare.outputs.build_count }}
+      pending_count: ${{ steps.compare.outputs.pending_count }}
+      deferred_count: ${{ steps.compare.outputs.deferred_count }}
+      routing_accepted: ${{ steps.route.outputs.routing_accepted }}
+      ready_count: ${{ steps.route.outputs.ready_count }}
+      review_count: ${{ steps.route.outputs.review_count }}
+      build_matrix: ${{ steps.route.outputs.build_matrix }}
+    steps:
+      - name: Check out trusted monitor code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Require a state-advancing dispatch for physical receipt import
+        if: github.event_name == 'workflow_dispatch' && inputs.physical_receipt_base64 != ''
+        shell: bash
+        env:
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [[ "$INPUT_DRY_RUN" == true ]]; then
+            echo "physical receipt import requires dry_run=false" >&2
+            exit 2
+          fi
+
+      - name: Restore newest durable state, including failed build runs
+        id: restore
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          mkdir -p _automation/previous
+          mapfile -t run_ids < <(
+            gh api -X GET "repos/${GH_REPO}/actions/workflows/codex-new-release.yml/runs" \
+              -f branch="$DEFAULT_BRANCH" -f status=completed -f per_page=100 --paginate \
+              --jq '.workflow_runs[].id'
+          )
+          restored=false
+          for run_id in "${run_ids[@]}"; do
+            [[ "$run_id" =~ ^[0-9]+$ ]] || continue
+            find _automation/previous -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+            if gh run download "$run_id" --repo "$GH_REPO" \
+                --name codex-release-monitor-state \
+                --dir _automation/previous 2>/dev/null &&
+               [[ -f _automation/previous/inventory.tsv ]]; then
+              restored=true
+              echo "restored_run_id=$run_id" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
+          echo "restored=$restored" >> "$GITHUB_OUTPUT"
+
+      - name: Materialize and classify official upstream inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          scripts/automation/materialize-release-inventory.sh \
+            --repo-dir _automation/upstream \
+            --output-dir _automation/current
+
+      - name: Compare immutable identities and queue incomplete releases
+        id: compare
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_BOOTSTRAP_POLICY: ${{ inputs.bootstrap_policy }}
+          INPUT_TARGET_REF: ${{ inputs.target_ref }}
+          CONFIGURED_MAX_BUILD_REFS: ${{ vars.CODEX_SL_MAX_BUILD_REFS }}
+          CONFIGURED_QUEUE_POLICY: ${{ vars.CODEX_SL_QUEUE_POLICY }}
+        run: |
+          set -euo pipefail
+          # Releases parked for review are routed again only after the recipe
+          # registry, its canary gates, or the family table has changed.
+          registry_sha256=$(cat \
+            scripts/automation/backport-recipes.json \
+            scripts/automation/canary-gates.json \
+            rust-release-families.tsv | sha256sum | cut -d' ' -f1)
+          echo "registry_sha256=$registry_sha256" >> "$GITHUB_OUTPUT"
+          args=(
+            --current _automation/current/inventory.tsv
+            --report _automation/report.json
+            --state-out _automation/state/inventory.tsv
+            --release-state-out _automation/state/release-status.json
+            --github-output "$GITHUB_OUTPUT"
+            --bootstrap-policy "${INPUT_BOOTSTRAP_POLICY:-baseline}"
+            --max-build-refs "${CONFIGURED_MAX_BUILD_REFS:-32}"
+            # Upstream tags several alphas for each release. Only final
+            # releases are queued unless the repository asks for every tag;
+            # any tag can still be built by naming it as target_ref.
+            --queue-policy "${CONFIGURED_QUEUE_POLICY:-stable}"
+            --recipe-registry-sha256 "$registry_sha256"
+          )
+          if [[ -f _automation/previous/inventory.tsv ]]; then
+            args+=(--previous _automation/previous/inventory.tsv)
+          fi
+          if [[ -f _automation/previous/release-status.json ]]; then
+            args+=(--previous-release-state _automation/previous/release-status.json)
+          fi
+          if [[ -n "${INPUT_TARGET_REF:-}" ]]; then
+            args+=(--requested-ref "$INPUT_TARGET_REF")
+          fi
+          if [[ "$EVENT_NAME" == workflow_dispatch && "$INPUT_DRY_RUN" == true ]]; then
+            args+=(--dry-run)
+          fi
+          python3 scripts/automation/compare-release-inventories.py "${args[@]}"
+
+      - name: Route every queued ref through an exact trusted recipe
+        id: route
+        if: steps.compare.outputs.persist_state == 'true'
+        shell: bash
+        env:
+          COMPARE_BUILD_MATRIX: ${{ steps.compare.outputs.build_matrix }}
+          REGISTRY_SHA256: ${{ steps.compare.outputs.registry_sha256 }}
+          PHYSICAL_IMPORT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.physical_receipt_base64 != '' && !inputs.run_backport }}
+        run: |
+          set -euo pipefail
+          mkdir -p _automation/routes
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          requested = json.loads(os.environ["COMPARE_BUILD_MATRIX"])["include"]
+          if os.environ.get("PHYSICAL_IMPORT_ONLY") == "true":
+              # Importing evidence must not be blocked by unrelated pending
+              # recipes.  The receipt is still reconciled against durable
+              # identity and its already-recorded build receipt below.
+              requested = []
+          output = Path(os.environ["GITHUB_OUTPUT"])
+          if not requested:
+              with output.open("a", encoding="utf-8") as stream:
+                  stream.write('routing_accepted=true\n')
+                  stream.write('ready_count=0\n')
+                  stream.write('review_count=0\n')
+                  stream.write('build_matrix={"include":[]}\n')
+              raise SystemExit(0)
+
+          wanted = {item["ref"]: item for item in requested}
+          selected = []
+          for line in Path("_automation/current/classification.jsonl").read_text(
+              encoding="utf-8"
+          ).splitlines():
+              if not line.strip():
+                  continue
+              row = json.loads(line)
+              candidate = wanted.get(row.get("ref"))
+              if candidate is None:
+                  continue
+              if (
+                  row.get("inventory_tag_object") != candidate["tag_object"]
+                  or row.get("inventory_commit") != candidate["commit"]
+              ):
+                  raise SystemExit(f"classification identity mismatch for {row.get('ref')}")
+              selected.append(row)
+          if {row["ref"] for row in selected} != set(wanted):
+              raise SystemExit("classification is missing one or more queued physical refs")
+          selection = Path("_automation/routes/selected-classification.jsonl")
+          selection.write_text(
+              "".join(json.dumps(row, sort_keys=True) + "\n" for row in selected),
+              encoding="utf-8",
+          )
+          routes_path = Path("_automation/routes/routes.json")
+          command = [
+              sys.executable,
+              "scripts/automation/route-release-recipes.py",
+              "--classification", "_automation/current/classification.jsonl",
+              "--families", "rust-release-families.tsv",
+              "--recipes", "scripts/automation/backport-recipes.json",
+              "--gates", "scripts/automation/canary-gates.json",
+              "--repo-root", ".",
+              "--output", str(routes_path),
+          ]
+          for ref in sorted(wanted):
+              command.extend(("--ref", ref))
+          subprocess.run(command, check=True)
+          routed = json.loads(routes_path.read_text(encoding="utf-8"))["routes"]
+          if len(routed) != len(requested):
+              raise SystemExit("recipe router returned an incomplete result set")
+          by_ref = {item["ref"]: item for item in routed}
+          if set(by_ref) != set(wanted):
+              raise SystemExit("recipe router returned an unexpected ref set")
+          # A release without a ready recipe is parked for review.  It never
+          # reaches the builder and never holds back the releases that can
+          # be built.
+          matrix = []
+          review = []
+          for queued in requested:
+              route = by_ref[queued["ref"]]
+              if route["route_status"] != "ready":
+                  review.append(
+                      {
+                          "ref": queued["ref"],
+                          "tag_object": queued["tag_object"],
+                          "commit": queued["commit"],
+                          "route_status": route["route_status"],
+                      }
+                  )
+                  continue
+              for field in ("tag_object", "commit"):
+                  if route[field] != queued[field]:
+                      raise SystemExit(
+                          f"routed {field} mismatch for {queued['ref']}"
+                      )
+              matrix.append(
+                  {
+                      **queued,
+                      "family_id": route["family_id"],
+                      "recipe_id": route["recipe_id"],
+                      "recipe_digest": route["recipe_digest"],
+                      "recipe_manifest": route["manifest_path"],
+                      "stage_script": route["stage_script"],
+                      "build_script": route["build_script"],
+                      "patched_packages_csv": ",".join(route["patched_packages"]),
+                      "canary_gate_digest": route["canary_gate_digest"],
+                      "artifact_key": hashlib.sha256(
+                          queued["ref"].encode("utf-8")
+                      ).hexdigest()[:12],
+                  }
+              )
+          Path("_automation/routes/review.json").write_text(
+              json.dumps(
+                  {
+                      "schema_version": 1,
+                      "registry_sha256": os.environ["REGISTRY_SHA256"],
+                      "review": review,
+                  },
+                  indent=2,
+                  sort_keys=True,
+              )
+              + "\n",
+              encoding="utf-8",
+          )
+          with output.open("a", encoding="utf-8") as stream:
+              stream.write("routing_accepted=true\n")
+              stream.write(f"ready_count={len(matrix)}\n")
+              stream.write(f"review_count={len(review)}\n")
+              stream.write(
+                  "build_matrix="
+                  + json.dumps({"include": matrix}, separators=(",", ":"))
+                  + "\n"
+              )
+          PY
+
+      - name: Upload candidate state for final reconciliation
+        if: steps.compare.outputs.persist_state == 'true' && steps.route.outcome == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: codex-release-monitor-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            _automation/state
+            _automation/routes
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Write detection and routing summary
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+
+          report_path = Path("_automation/report.json")
+          print("## Codex physical release inventory")
+          if not report_path.is_file():
+              print("Inventory comparison did not produce a report.")
+          else:
+              report = json.loads(report_path.read_text(encoding="utf-8"))
+              print(f"- Current physical tags: {report['current_count']}")
+              print(f"- Newly observed: {len(report['new_refs'])}")
+              print(f"- Pending backports: {len(report['pending_refs'])}")
+              print(f"- Parked for recipe review: {len(report['review_refs'])}")
+              print(f"- Queued before recipe routing: {len(report['build_refs'])}")
+              print(f"- Deferred to a later run: {len(report['deferred_refs'])}")
+              print(f"- Dry run: {report['dry_run']}")
+              print(f"- Immutable identities accepted: {report['accepted']}")
+          routes = Path("_automation/routes/routes.json")
+          if routes.is_file():
+              counts = json.loads(routes.read_text(encoding="utf-8"))["status_counts"]
+              print("\n### Exact recipe routing")
+              for status, count in sorted(counts.items()):
+                  print(f"- {status}: {count}")
+          PY
+
+      - name: Upload diagnostic inventory, classification, and routing
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: codex-release-monitor-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            _automation/current
+            _automation/report.json
+            _automation/routes
+          if-no-files-found: warn
+          retention-days: 30
+
+  backport:
+    name: Backport ${{ matrix.ref }} with ${{ matrix.recipe_id }}
+    needs: detect
+    if: >-
+      needs.detect.result == 'success' &&
+      needs.detect.outputs.accepted == 'true' &&
+      needs.detect.outputs.persist_state == 'true' &&
+      needs.detect.outputs.routing_accepted == 'true' &&
+      needs.detect.outputs.ready_count != '' &&
+      needs.detect.outputs.ready_count != '0' &&
+      vars.CODEX_SL_RUNNER_LABEL != '' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      ((github.event_name == 'schedule' && vars.CODEX_SL_AUTOBUILD == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.run_backport && !inputs.dry_run))
+    runs-on: [self-hosted, "${{ vars.CODEX_SL_RUNNER_LABEL }}"]
+    environment: snow-leopard-backport
+    timeout-minutes: 360
+    concurrency:
+      group: codex-snow-leopard-local-builder
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.detect.outputs.build_matrix) }}
+    steps:
+      - name: Check out trusted backport code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Build the exact routed recipe with the local patched toolchain
+        id: backport
+        shell: bash
+        env:
+          CODEX_SL_UPSTREAM_REPO: ${{ vars.CODEX_SL_UPSTREAM_REPO }}
+          CODEX_SL_WORK_ROOT: ${{ vars.CODEX_SL_WORK_ROOT }}
+          CODEX_SL_TARGET_ROOT: ${{ vars.CODEX_SL_TARGET_ROOT }}
+          RELEASE_REF: ${{ matrix.ref }}
+          RELEASE_TAG_OBJECT: ${{ matrix.tag_object }}
+          RELEASE_COMMIT: ${{ matrix.commit }}
+          FAMILY_ID: ${{ matrix.family_id }}
+          RECIPE_ID: ${{ matrix.recipe_id }}
+          RECIPE_DIGEST: ${{ matrix.recipe_digest }}
+          RECIPE_MANIFEST: ${{ matrix.recipe_manifest }}
+          STAGE_SCRIPT: ${{ matrix.stage_script }}
+          BUILD_SCRIPT: ${{ matrix.build_script }}
+          PATCHED_PACKAGES: ${{ matrix.patched_packages_csv }}
+        run: |
+          set -euo pipefail
+          mkdir -p _automation/logs
+          scripts/automation/run-backport-release.sh \
+            "$RELEASE_REF" "$RELEASE_TAG_OBJECT" "$RELEASE_COMMIT" \
+            "$FAMILY_ID" "$RECIPE_ID" "$RECIPE_DIGEST" \
+            "$RECIPE_MANIFEST" "$STAGE_SCRIPT" "$BUILD_SCRIPT" \
+            "$PATCHED_PACKAGES" \
+            2>&1 | tee _automation/logs/backport.log
+
+      - name: Upload build log and verified binaries
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: codex-snow-leopard-${{ matrix.artifact_key }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            _automation/logs
+            ${{ steps.backport.outputs.artifact_dir }}
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Create identity-bound success receipt (build-only)
+        if: success() && steps.backport.outcome == 'success'
+        shell: bash
+        env:
+          RELEASE_REF: ${{ matrix.ref }}
+          RELEASE_TAG_OBJECT: ${{ matrix.tag_object }}
+          RELEASE_COMMIT: ${{ matrix.commit }}
+          RECIPE_ID: ${{ matrix.recipe_id }}
+          RECIPE_DIGEST: ${{ matrix.recipe_digest }}
+          BINARY: ${{ steps.backport.outputs.binary }}
+          RECEIPT: _automation/build-receipts/${{ matrix.artifact_key }}.json
+        run: |
+          set -euo pipefail
+          python3 scripts/automation/release_monitor_state.py build-receipt \
+            --ref "$RELEASE_REF" \
+            --tag-object "$RELEASE_TAG_OBJECT" \
+            --commit "$RELEASE_COMMIT" \
+            --recipe-id "$RECIPE_ID" \
+            --recipe-digest "$RECIPE_DIGEST" \
+            --binary "$BINARY" \
+            --run-id "$GITHUB_RUN_ID" \
+            --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --output "$RECEIPT"
+
+      - name: Upload build receipt awaiting physical verification
+        if: success() && steps.backport.outcome == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: codex-release-receipt-build-${{ matrix.artifact_key }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: _automation/build-receipts/${{ matrix.artifact_key }}.json
+          if-no-files-found: error
+          retention-days: 7
+
+  finalize:
+    name: Persist observed, built, and physically completed release state
+    needs: [detect, backport]
+    if: >-
+      always() &&
+      needs.detect.result == 'success' &&
+      needs.detect.outputs.persist_state == 'true' &&
+      needs.detect.outputs.routing_accepted == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out trusted reconciliation code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download candidate state and build receipts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p \
+            _automation/finalize/candidate \
+            _automation/finalize/build-receipts \
+            _automation/finalize/physical-receipts
+          gh run download "$GITHUB_RUN_ID" --repo "$GH_REPO" \
+            --name "codex-release-monitor-candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --dir _automation/finalize/candidate
+
+          mapfile -t receipt_names < <(
+            gh api -X GET "repos/${GH_REPO}/actions/runs/${GITHUB_RUN_ID}/artifacts" \
+              -f per_page=100 --paginate \
+              --jq '.artifacts[].name | select(startswith("codex-release-receipt-build-"))'
+          )
+          for artifact_name in "${receipt_names[@]}"; do
+            [[ "$artifact_name" =~ ^codex-release-receipt-build-[0-9a-f]{12}-[0-9]+-[0-9]+$ ]]
+            gh run download "$GITHUB_RUN_ID" --repo "$GH_REPO" \
+              --name "$artifact_name" \
+              --dir "_automation/finalize/build-receipts/$artifact_name"
+          done
+
+      - name: Import explicit physical receipt from manual dispatch
+        if: github.event_name == 'workflow_dispatch' && inputs.physical_receipt_base64 != ''
+        shell: bash
+        env:
+          PHYSICAL_RECEIPT_BASE64: ${{ inputs.physical_receipt_base64 }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          encoded = os.environ["PHYSICAL_RECEIPT_BASE64"].strip()
+          try:
+              payload = base64.b64decode(encoded, validate=True)
+          except (ValueError, base64.binascii.Error) as exc:
+              raise SystemExit(f"invalid base64 physical receipt: {exc}")
+          if not payload or len(payload) > 512 * 1024:
+              raise SystemExit("physical receipt is empty or unreasonably large")
+          target = Path("_automation/finalize/physical-receipts/manual.json")
+          target.write_bytes(payload)
+          PY
+
+      - name: Reconcile build and authenticated physical receipts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t inventories < <(find _automation/finalize/candidate -type f -name inventory.tsv)
+          mapfile -t states < <(find _automation/finalize/candidate -type f -name release-status.json)
+          [[ "${#inventories[@]}" -eq 1 && "${#states[@]}" -eq 1 ]]
+          mkdir -p _automation/durable
+          cp -- "${inventories[0]}" _automation/durable/inventory.tsv
+          review_args=()
+          mapfile -t reviews < <(find _automation/finalize/candidate -type f -name review.json)
+          if [[ "${#reviews[@]}" -eq 1 ]]; then
+            review_args=(--review "${reviews[0]}")
+          elif [[ "${#reviews[@]}" -gt 1 ]]; then
+            echo "candidate state contains more than one review list" >&2
+            exit 1
+          fi
+          python3 scripts/automation/release_monitor_state.py finalize \
+            --state "${states[0]}" \
+            --inventory "${inventories[0]}" \
+            --build-receipts _automation/finalize/build-receipts \
+            --physical-receipts _automation/finalize/physical-receipts \
+            "${review_args[@]}" \
+            --output _automation/durable/release-status.json \
+            --report _automation/finalize-report.json \
+            | tee _automation/finalize.log
+
+      - name: Write reconciliation summary
+        if: always() && hashFiles('_automation/finalize-report.json') != ''
+        shell: bash
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("_automation/finalize-report.json").read_text())
+          print("\n## Durable backport state")
+          print(f"- Build receipts accepted: {report['build_receipt_count']}")
+          print(f"- Physical receipts accepted: {report['physical_receipt_count']}")
+          print(f"- Newly parked for recipe review: {len(report['review_pending_now'])}")
+          print(f"- Newly awaiting physical verification: {len(report['awaiting_physical_now'])}")
+          print(f"- Newly completed on physical 10.6.8 hardware: {len(report['completed_now'])}")
+          for status, count in report["status_counts"].items():
+              print(f"- {status}: {count}")
+          PY
+
+      - name: Upload durable monitor state
+        if: hashFiles('_automation/durable/inventory.tsv') != '' && hashFiles('_automation/durable/release-status.json') != ''
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: codex-release-monitor-state
+          path: _automation/durable
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload reconciliation diagnostics
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: codex-release-reconciliation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            _automation/finalize-report.json
+            _automation/finalize.log
+          if-no-files-found: warn
+          retention-days: 30
