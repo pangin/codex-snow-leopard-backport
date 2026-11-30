@@ -6,11 +6,12 @@
 # The Snow Leopard changes are the ones the latest track makes, expressed so
 # that they follow the release instead of one manifest layout:
 #
-# - ring, security-framework 2.11.1, mio and tokio (and serial2, webbrowser
-#   and an aws-lc-sys whose build script cannot cross-compile, where the
-#   release locks them) are copied from the downloaded registry at exactly
-#   the locked version, after their archives were checked against the
-#   checksums in the release's own lock, and patched there.
+# - ring, security-framework 2.11.1, mio and tokio (and serial2, webbrowser,
+#   coreaudio-sys, mach2 and an aws-lc-sys whose build script cannot
+#   cross-compile, where the release locks them) are copied from the
+#   downloaded registry at exactly the locked version, after their archives
+#   were checked against the checksums in the release's own lock, and
+#   patched there.
 # - The workspace manifest gets its [patch.crates-io] entries from
 #   patch-local-crates.py, which proves it changed nothing else.
 # - Source patches are chosen by what the release's tree contains.
@@ -119,10 +120,30 @@ if [[ -n "$aws_lc_sys_version" &&
     aws_lc_sys_patched=$aws_lc_sys_version
 fi
 
+# coreaudio-sys generates its bindings from the SDK's headers, and the crates
+# that use it (the voice input of 0.105 to 0.139) name three constants the
+# Mac OS X 10.6 SDK does not have yet. The kit's copy supplies them.
+coreaudio_sys_version=$(single_version coreaudio-sys)
+if [[ -n "$coreaudio_sys_version" && ! "$coreaudio_sys_version" =~ ^0\.2\.[0-9]+$ ]]; then
+    echo "unsupported: $CODEX_TAG locks coreaudio-sys $coreaudio_sys_version, which this track has no patch for" >&2
+    exit 1
+fi
+
+# mach2 0.4 re-exports, for both Intel architectures, a module it only
+# declares for the 64-bit one, so it does not compile for 32-bit x86. The
+# same voice input brings it in.
+mach2_version=$(single_version mach2)
+mach2_patched=
+if [[ "$mach2_version" =~ ^0\.4\.[0-9]+$ ]]; then
+    mach2_patched=$mach2_version
+fi
+
 local_crates=(ring security-framework mio tokio)
 [[ -n "$serial2_version" ]] && local_crates+=(serial2)
 [[ -n "$webbrowser_version" ]] && local_crates+=(webbrowser)
 [[ -n "$aws_lc_sys_patched" ]] && local_crates+=(aws-lc-sys)
+[[ -n "$coreaudio_sys_version" ]] && local_crates+=(coreaudio-sys)
+[[ -n "$mach2_patched" ]] && local_crates+=(mach2)
 
 # Source patches, chosen by what the tree contains. Each entry is a patch
 # file below patches/; a release that needs none stages with none.
@@ -159,21 +180,27 @@ select_source_patches() {
     # From 0.143 the HTTP client reads the system proxy settings through
     # APIs newer than Mac OS X 10.6 and builds its TLS clients itself. The
     # latest track patches that source from 0.149 on; these are the same
-    # changes for the three ways the code was arranged before.
+    # changes for the ways the code was arranged before.
     if tree_has http-client/src/outbound_proxy/macos.rs; then
-        local login_client rustls_auth autorelease_pool
+        local login_client client_builder rustls_auth autorelease_pool
         login_client=$(tree_file login/src/auth/default_client.rs || true)
-        if tree_has http-client/src/client_builder.rs; then
-            # 0.146 to 0.148: as from 0.149, apart from the proxy source.
-            rustls_auth="$latest_patches/codex-snow-leopard-rustls-auth.patch"
+        if client_builder=$(tree_file http-client/src/client_builder.rs); then
             autorelease_pool="$older_patches/codex-macos-autorelease-pool-early.patch"
+            if grep -q 'fn with_rustls_tls' <<< "$client_builder"; then
+                # 0.148: as from 0.149, apart from the proxy source.
+                rustls_auth="$latest_patches/codex-snow-leopard-rustls-auth.patch"
+            else
+                # 0.146 and 0.147: the client builder cannot yet be told to
+                # use Rustls; the patch brings that switch with it.
+                rustls_auth="$older_patches/codex-snow-leopard-rustls-auth-client-builder.patch"
+            fi
         else
             # 0.143 to 0.145: the proxy factory builds every client.
             autorelease_pool="$older_patches/codex-macos-autorelease-pool-factory.patch"
             if grep -q 'fn create_raw_auth_client' <<< "$login_client"; then
                 rustls_auth="$older_patches/codex-snow-leopard-rustls-auth-factory.patch"
             else
-                rustls_auth="$older_patches/codex-snow-leopard-rustls-auth-login-builder.patch"
+                rustls_auth="$older_patches/codex-snow-leopard-rustls-auth-factory-reqwest.patch"
             fi
         fi
         source_patches=(
@@ -222,6 +249,8 @@ if [[ "$mode" == "--print-selection" ]]; then
     printf 'serial2=%s\n' "${serial2_version:-none}"
     printf 'webbrowser=%s\n' "${webbrowser_version:-none}"
     printf 'aws-lc-sys=%s\n' "${aws_lc_sys_patched:-none}"
+    printf 'coreaudio-sys=%s\n' "${coreaudio_sys_version:-none}"
+    printf 'mach2=%s\n' "${mach2_patched:-none}"
     printf 'v8=%s\n' "${v8_version:-none}"
     if [[ ${#source_patches[@]} -eq 0 ]]; then
         printf 'source=none\n'
@@ -249,11 +278,11 @@ cargo_home=${CARGO_HOME:?set the Cargo home the dependencies were downloaded int
 registry_src="$cargo_home/registry/src"
 registry_cache="$cargo_home/registry/cache"
 
-# Copy one crate from the registry, after proving that the archive it was
-# unpacked from is the one the release locked.
-stage_crate() {
+# Print where the registry unpacked one crate, after proving that the
+# archive it was unpacked from is the one the release locked.
+locate_crate() {
     local name=$1 version=$2
-    local package="$name-$version" expected archive actual source destination
+    local package="$name-$version" expected archive actual source
     expected=$(locked_checksum "$name" "$version")
     if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
         echo "$CODEX_TAG locks no crates.io checksum for $package" >&2
@@ -270,6 +299,12 @@ stage_crate() {
         echo "$package archive is $actual, but $CODEX_TAG locks $expected" >&2
         exit 1
     fi
+    printf '%s\n' "$source"
+}
+# Copy one crate from the registry into the checkout.
+stage_crate() {
+    local name=$1 version=$2 source destination
+    source=$(locate_crate "$name" "$version")
     destination="$codex_rs/patches/$name"
     rm -rf -- "$destination"
     cp -R -- "$source" "$destination"
@@ -319,10 +354,20 @@ if [[ -n "$aws_lc_sys_patched" ]]; then
     stage_crate aws-lc-sys "$aws_lc_sys_patched"
     apply_crate_patch aws-lc-sys "$older_patches/aws-lc-sys-skip-memcmp-check-when-cross.patch"
 fi
+if [[ -n "$coreaudio_sys_version" ]]; then
+    stage_crate coreaudio-sys "$coreaudio_sys_version"
+    apply_crate_patch coreaudio-sys "$older_patches/coreaudio-sys-names-newer-than-10.6.patch"
+fi
+if [[ -n "$mach2_patched" ]]; then
+    stage_crate mach2 "$mach2_patched"
+    apply_crate_patch mach2 "$older_patches/mach2-thread-status-on-32-bit-x86.patch"
+fi
 if [[ -n "$v8_version" ]]; then
-    stage_crate v8 "$v8_version"
+    # The stand-in needs nothing of the real crate but its manifest.
+    v8_source=$(locate_crate v8 "$v8_version")
     python3 "$script_root/scripts/stub-v8-for-code-mode.py" apply \
-        --repository "$codex_root" --commit "$CODEX_COMMIT" --v8-crate "$codex_rs/patches/v8"
+        --repository "$codex_root" --commit "$CODEX_COMMIT" \
+        --v8-manifest "$v8_source/Cargo.toml" --stand-in "$codex_rs/patches/v8"
 fi
 
 for source_patch in "${source_patches[@]}"; do

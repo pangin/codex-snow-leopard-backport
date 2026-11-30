@@ -1,0 +1,15 @@
+diff --git a/src/thread_status.rs b/src/thread_status.rs
+--- a/src/thread_status.rs
++++ b/src/thread_status.rs
+@@ -27,7 +27,10 @@
+ #[cfg(target_arch = "aarch64")]
+ pub use self::aarch64::*;
+ 
+-#[cfg(target_arch = "x86_64")]
++// Snow Leopard backport: these flavours are the ones <mach/i386/thread_status.h>
++// defines for both Intel architectures, and the re-export below already
++// expects the module on 32-bit x86, where it did not exist.
++#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+ mod x86_64 {
+     use super::thread_state_flavor_t;
+ 

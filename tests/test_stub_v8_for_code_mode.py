@@ -210,7 +210,7 @@ class Releases(unittest.TestCase):
         )
 
     def real_crate(self) -> Path:
-        crate = self.root / "patches" / "v8"
+        crate = self.root / "registry" / "v8-146.4.0"
         (crate / "src").mkdir(parents=True)
         # A manifest as Cargo normalises it for the registry.
         (crate / "Cargo.toml").write_text(
@@ -243,9 +243,13 @@ class Releases(unittest.TestCase):
 
     def test_apply_stubs_the_runtime_and_replaces_the_crate(self) -> None:
         commit = self.release({})
-        crate = self.real_crate()
-        result = self.run_tool("apply", commit, "--v8-crate", str(crate))
+        real = self.real_crate()
+        crate = self.root / "patches" / "v8"
+        result = self.run_tool("apply", commit, "--v8-manifest", str(real / "Cargo.toml"),
+                               "--stand-in", str(crate))
         self.assertEqual(result.returncode, 0, result.stderr)
+        # The registry's copy of the real crate is only read.
+        self.assertTrue((real / "build.rs").is_file() and (real / "src/binding.cc").is_file())
         self.assertIn("replaced V8 146.4.0 by the stand-in", result.stdout)
         runtime = (self.checkout / "codex-rs/code-mode/src/runtime/mod.rs").read_text(encoding="utf-8")
         self.assertEqual(runtime, tool.rewrite_runtime(RUNTIME)[0])
@@ -297,7 +301,8 @@ class Releases(unittest.TestCase):
         for label, (files, message) in cases.items():
             with self.subTest(label):
                 commit = self.release(files)
-                for command, extra in (("check", ()), ("apply", ("--v8-crate", str(self.root / "none")))):
+                for command, extra in (("check", ()), ("apply", (
+                        "--v8-manifest", str(self.root / "none"), "--stand-in", str(self.root / "out")))):
                     result = self.run_tool(command, commit, *extra)
                     self.assertEqual(result.returncode, 1, label)
                     self.assertIn(message, result.stderr)
@@ -306,19 +311,27 @@ class Releases(unittest.TestCase):
     def test_apply_only_edits_the_release_it_checked(self) -> None:
         first = self.release({})
         self.release({"core/src/lib.rs": "pub fn core2() {}\n"})
-        crate = self.real_crate()
-        other = self.run_tool("apply", first, "--v8-crate", str(crate))
+        real = self.real_crate()
+        crate = self.root / "patches" / "v8"
+        apply = ("--v8-manifest", str(real / "Cargo.toml"), "--stand-in", str(crate))
+        other = self.run_tool("apply", first, *apply)
         self.assertEqual(other.returncode, 1)
         self.assertIn("the checkout is at", other.stderr)
-        self.assertTrue((crate / "build.rs").is_file())
+        self.assertFalse(crate.exists())
 
         head = self.git("rev-parse", "HEAD")
         runtime = self.checkout / "codex-rs/code-mode/src/runtime/mod.rs"
         runtime.write_bytes(runtime.read_bytes() + b"// touched\n")
-        edited = self.run_tool("apply", head, "--v8-crate", str(crate))
+        edited = self.run_tool("apply", head, *apply)
         self.assertEqual(edited.returncode, 1)
         self.assertIn("runtime/mod.rs is not as released", edited.stderr)
-        self.assertTrue((crate / "build.rs").is_file())
+        self.assertFalse(crate.exists())
+        # A stand-in is never written over something that is already there.
+        self.git("checkout", "-q", "--", ".")
+        crate.mkdir(parents=True)
+        occupied = self.run_tool("apply", head, *apply)
+        self.assertEqual(occupied.returncode, 1)
+        self.assertIn("exists already", occupied.stderr)
 
 
 if __name__ == "__main__":

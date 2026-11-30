@@ -66,6 +66,8 @@ CRATE_INPUTS = {
         "patches/older/webbrowser-open-command.rs",
     ),
     "aws-lc-sys": ("patches/older/aws-lc-sys-skip-memcmp-check-when-cross.patch",),
+    "coreaudio-sys": ("patches/older/coreaudio-sys-names-newer-than-10.6.patch",),
+    "mach2": ("patches/older/mach2-thread-status-on-32-bit-x86.patch",),
     "v8": ("patches/older/v8-stub/lib.rs",),
 }
 CRATE_SCRIPTS = {"v8": ("scripts/stub-v8-for-code-mode.py",)}
@@ -126,9 +128,9 @@ def packages(row: dict[str, str], selection: dict[str, str]) -> list[str]:
         if not chosen or chosen == "none" or chosen != row[name]:
             raise RecipeError(f"{ref}: {name} is locked at {row[name]!r}, staging selected {chosen!r}")
         locked[name] = chosen
-    # Where the CLI links V8, the crate is replaced by the kit's stand-in, and
-    # an aws-lc-sys that cannot cross-compile by a patched copy.
-    for name in ("aws-lc-sys", "v8"):
+    # Where the CLI links V8, the crate is replaced by the kit's stand-in; an
+    # aws-lc-sys that cannot cross-compile and coreaudio-sys by patched copies.
+    for name in ("aws-lc-sys", "coreaudio-sys", "mach2", "v8"):
         if selection.get(name, "none") != "none":
             locked[name] = selection[name]
     return [f"{name}@{locked[name]}" for name in sorted(locked)]

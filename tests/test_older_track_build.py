@@ -199,8 +199,10 @@ class OlderBuildStep(Fixture):
         self.assertIn('python3 "$script_root/scripts/memory-governor.py" -- \\\n', build)
         # --check type-checks the same graph and stops before anything links.
         check = build[build.index('if [[ "$check_only" == true ]]; then'):]
-        self.assertLess(check.index('"$cargo" check "${aws_lc_profile[@]}" --release --locked --offline'),
-                        check.index("exit 0"))
+        self.assertLess(
+            check.index('"$cargo" check "${aws_lc_profile[@]}" --keep-going --release --locked --offline'),
+            check.index("exit 0"),
+        )
         self.assertLess(check.index("exit 0"), check.index("if ! { build_binary 2>&1"))
 
     def test_the_stage_step_refuses_before_it_downloads(self) -> None:

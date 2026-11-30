@@ -50,19 +50,35 @@ python scripts/automation/route-release-recipes.py \
     --recipes scripts/automation/backport-recipes.json --gates scripts/automation/canary-gates.json \
     --output routes.json
 python scripts/automation/release-status-report.py --catalog rust-release-catalog.tsv \
-    --routes routes.json --survey rust-release-older-stageability.tsv \
-    --survey rust-release-latest-layouts.tsv --physical rust-release-physical.tsv \
-    --ledger /path/to/backports/ledger.tsv --output rust-release-status.tsv
+    --routes routes.json --survey rust-release-latest-layouts.tsv \
+    --survey rust-release-older-layouts.tsv --physical rust-release-physical.tsv \
+    --ledger /path/to/backports/ledger.tsv --ledger /path/to/backports-older/ledger.tsv \
+    --output rust-release-status.tsv
 ```
 
-On 2026-12-01 it reads:
+A build counts for a release only when it was made with the recipe the
+registry names today. Builds made with an earlier version of a recipe stay in
+the ledger as history.
+
+On 2026-12-01 every final release routes to a recipe (186 wait for a physical
+canary, `rust-v0.11.0` is ready), and the table reads:
 
 | Releases | State |
 | ---: | --- |
-| 42 | 0.149.0 to 0.172.0 have a recipe. `rust-v0.172.0` is built and statically verified; the batch is building the others. `rust-v0.155.1` also has the earlier binary that is installed on the Mac |
-| 1 | `rust-v0.11.0`: rebuilt and statically verified through its recipe; the earlier binary is complete on the Mac |
-| 1 | `rust-v0.4.0`: complete on the Mac with the earlier binary; its recipe is not in the monitor's registry |
-| 143 | No recipe. `rust-release-older-stageability.tsv` records where the latest track stops for each: the 32-bit source patch (0.146 to 0.148), the HTTP client layout (0.143 to 0.145), or the process-launch layout (0.142 and older) |
+| 42 | 0.149.0 to 0.172.0, latest track. `rust-v0.172.0`, `0.171.0`, `0.170.0`, `0.169.1` and `0.169.0` are built and statically verified; the batch is building the others, newest first. `rust-v0.155.1` also has the earlier binary that is installed on the Mac |
+| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 23 recipes. All stage against their own commits. The track was still changing while its layouts were type-checked, so the builds made so far (`rust-v0.2.0`, `rust-v0.3.0`) belong to earlier versions of their recipes and are history; each was built twice, in different directories, with identical results (`1c0a7df3...54c0f` and `1d353804...0a14bc`). `rust-v0.4.0` is complete on the Mac with the earlier binary |
+| 1 | `rust-v0.11.0`: rebuilt and statically verified through its reviewed recipe; the earlier binary is complete on the Mac |
+
+What the older track's type-checks (`build-older-cross.sh --check`) have shown
+so far, each for i686-apple-darwin with the patched Rust 1.95:
+
+| Release | Stands for | Result |
+| --- | --- | --- |
+| `rust-v0.3.0` | 0.2 to 0.21: four replaced crates | type-checks, builds, static verification passes |
+| `rust-v0.23.0` | `webbrowser` 1.0 | type-checks |
+| `rust-v0.63.0` | `serial2`, clipboard and keyring crates | type-checks |
+| `rust-v0.146.1` | V8 stand-in, proxy source before 0.149, client builder without a Rustls switch | type-checks |
+| `rust-v0.116.0`, `rust-v0.117.0` | `aws-lc-sys` 0.37, voice input, first V8 layout | each check found one more crate that needed a patch (`aws-lc-sys`, `coreaudio-sys`, `mach2`); being checked again |
 
 "Verification" in that table is `physical` only for the exact binary that ran
 on the Mac, `static` for a binary that passed the verifier here, and `none`

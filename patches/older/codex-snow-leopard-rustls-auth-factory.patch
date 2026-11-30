@@ -1,7 +1,7 @@
 diff --git a/codex-rs/http-client/src/outbound_proxy.rs b/codex-rs/http-client/src/outbound_proxy.rs
 --- a/codex-rs/http-client/src/outbound_proxy.rs
 +++ b/codex-rs/http-client/src/outbound_proxy.rs
-@@ -237,6 +237,24 @@
+@@ -237,6 +237,25 @@
      ) -> Result<HttpClient, BuildRouteAwareHttpClientError> {
          self.build_reqwest_client(reqwest::Client::builder(), request_url, route_class)
              .map(HttpClient::new_without_request_logging)
@@ -17,6 +17,7 @@ diff --git a/codex-rs/http-client/src/outbound_proxy.rs b/codex-rs/http-client/s
 +        request_url: &str,
 +        route_class: ClientRouteClass,
 +    ) -> Result<HttpClient, BuildRouteAwareHttpClientError> {
++        codex_utils_rustls_provider::ensure_rustls_crypto_provider();
 +        self.build_reqwest_client(
 +            reqwest::Client::builder().use_rustls_tls(),
 +            request_url,

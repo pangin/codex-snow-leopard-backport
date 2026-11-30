@@ -1,0 +1,68 @@
+diff --git a/codex-rs/http-client/src/client_builder.rs b/codex-rs/http-client/src/client_builder.rs
+--- a/codex-rs/http-client/src/client_builder.rs
++++ b/codex-rs/http-client/src/client_builder.rs
+@@ -30,2 +30,3 @@
+     connect_timeout: Option<Duration>,
++    rustls_tls: bool,
+     chatgpt_cloudflare_cookie_store: bool,
+@@ -68,2 +69,9 @@
+         Self::default()
++    }
++
++    /// Uses Rustls instead of the platform TLS stack, as the builder does
++    /// from 0.148 on.
++    pub(crate) fn with_rustls_tls(mut self) -> Self {
++        self.rustls_tls = true;
++        self
+     }
+@@ -244,2 +252,6 @@
+         let mut builder = reqwest::Client::builder();
++        if self.rustls_tls {
++            codex_utils_rustls_provider::ensure_rustls_crypto_provider();
++            builder = builder.use_rustls_tls();
++        }
+         if let Some(default_headers) = self.default_headers {
+@@ -266,2 +278,3 @@
+             connect_timeout: None,
++            rustls_tls: false,
+             chatgpt_cloudflare_cookie_store: false,
+diff --git a/codex-rs/http-client/src/client_builder.rs b/codex-rs/http-client/src/client_builder.rs
+--- a/codex-rs/http-client/src/client_builder.rs
++++ b/codex-rs/http-client/src/client_builder.rs
+@@ -67,10 +67,26 @@ impl HttpClientFactory {
+     pub fn build_client_without_request_logging(
+         &self,
+         request_url: &str,
+         route_class: ClientRouteClass,
+     ) -> Result<HttpClient, BuildRouteAwareHttpClientError> {
+         HttpClientBuilder::new()
+             .without_request_logging()
+             .build_respecting_outbound_proxy_policy(self, request_url, route_class)
+     }
++
++    /// Builds a route-aware client with Rustls for authentication endpoints.
++    ///
++    /// Snow Leopard's system trust and TLS stack predate current identity
++    /// endpoints. Rustls keeps proxy routing intact while providing a modern,
++    /// memory-safe TLS implementation and current root handling.
++    pub fn build_rustls_client_without_request_logging(
++        &self,
++        request_url: &str,
++        route_class: ClientRouteClass,
++    ) -> Result<HttpClient, BuildRouteAwareHttpClientError> {
++        HttpClientBuilder::new()
++            .with_rustls_tls()
++            .without_request_logging()
++            .build_respecting_outbound_proxy_policy(self, request_url, route_class)
++    }
+ }
+diff --git a/codex-rs/login/src/auth/default_client.rs b/codex-rs/login/src/auth/default_client.rs
+--- a/codex-rs/login/src/auth/default_client.rs
++++ b/codex-rs/login/src/auth/default_client.rs
+@@ -318,5 +318,5 @@ pub(crate) fn create_raw_auth_client(
+ ) -> Result<HttpClient, BuildRouteAwareHttpClientError> {
+     auth_route_config
+         .http_client_factory()
+-        .build_client_without_request_logging(endpoint, ClientRouteClass::Auth)
++        .build_rustls_client_without_request_logging(endpoint, ClientRouteClass::Auth)
+ }

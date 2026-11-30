@@ -20,11 +20,12 @@ Code mode then reports that it is unavailable when a cell is run; nothing
 else in the CLI uses V8.
 
     stub-v8-for-code-mode.py check --repository DIR --commit OID
-    stub-v8-for-code-mode.py apply --repository DIR --commit OID --v8-crate DIR
+    stub-v8-for-code-mode.py apply --repository DIR --commit OID \
+        --v8-manifest FILE --stand-in DIR
 
 ``check`` only reads the commit and says whether the rule fits it. ``apply``
 makes the same checks and then edits the checkout, which must be that commit,
-and turns the staged copy of the ``v8`` crate into the stand-in.
+and writes the stand-in for the ``v8`` crate whose manifest it is given.
 """
 
 from __future__ import annotations
@@ -231,16 +232,13 @@ def stub_manifest(manifest: dict) -> tuple[str, str]:
     return text, version
 
 
-def write_stub_crate(crate: Path, stub_source: Path) -> str:
-    """Turn the staged copy of the real crate into the stand-in; return its version."""
-    manifest, version = stub_manifest(tomllib.loads((crate / "Cargo.toml").read_text(encoding="utf-8")))
-    for child in crate.iterdir():
-        if child.is_dir() and not child.is_symlink():
-            shutil.rmtree(child)
-        else:
-            child.unlink()
+def write_stub_crate(real_manifest: Path, crate: Path, stub_source: Path) -> str:
+    """Write the stand-in for the crate with this manifest; return its version."""
+    manifest, version = stub_manifest(tomllib.loads(real_manifest.read_text(encoding="utf-8")))
+    if crate.exists():
+        raise StubError(f"{crate} exists already")
+    (crate / "src").mkdir(parents=True)
     (crate / "Cargo.toml").write_text(manifest, encoding="utf-8", newline="\n")
-    (crate / "src").mkdir()
     shutil.copyfile(stub_source, crate / "src" / "lib.rs")
     return version
 
@@ -255,8 +253,10 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--repository", required=True, type=Path)
         command.add_argument("--commit", required=True)
         if name == "apply":
-            command.add_argument("--v8-crate", required=True, type=Path,
-                                 help="the staged copy of the v8 crate, replaced in place")
+            command.add_argument("--v8-manifest", required=True, type=Path,
+                                 help="Cargo.toml of the v8 crate the release locks")
+            command.add_argument("--stand-in", required=True, type=Path,
+                                 help="directory to write the stand-in crate to")
     args = parser.parse_args(argv)
     stub_source = Path(__file__).resolve().parents[1] / "patches" / "older" / "v8-stub" / "lib.rs"
     try:
@@ -272,7 +272,7 @@ def main(argv: list[str] | None = None) -> int:
         runtime = args.repository / RUNTIME
         if runtime.read_bytes().decode("utf-8") != release.read(RUNTIME):
             raise StubError(f"{RUNTIME} is not as released")
-        version = write_stub_crate(args.v8_crate, stub_source)
+        version = write_stub_crate(args.v8_manifest, args.stand_in, stub_source)
         runtime.write_bytes(stubbed.encode("utf-8"))
     except (StubError, OSError, UnicodeError, tomllib.TOMLDecodeError) as exc:
         print(f"stub-v8-for-code-mode: {exc}", file=sys.stderr)

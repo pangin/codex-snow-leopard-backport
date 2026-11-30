@@ -5,12 +5,12 @@ This repository is a backport kit for running OpenAI Codex CLI releases on a 32-
 ## Status
 
 <!-- status:begin -->
-As of 2026-11-30:
+As of 2026-12-01:
 
 - **Latest upstream release, `rust-v0.172.0`** (commit `3d86e43b075adeba2193ec5c22ac92f55afd82e6`, tag object `fc3036dba44468096953f0e832f3fecd3adc0228`): cross-built with the patched Rust 1.99.1 through its recipe `latest-slf18-rust1.99.1-832da956`. The CLI is an i386 Mach-O executable with a 10.6 minimum and passes the static verifier: 341,397,964 bytes, SHA-256 `2f582d688ccaaa6f4e83a3c39dd8f69608d92fbfc2d59661a31aa443e26a6fe6`. (An earlier build of the same sources in another directory gave `45943fc8…`: builds here are not byte-identical across directories.) **It has not yet run on the Mac.** The on-device checks, including the sign-in checks, wait for the owner to open a login session; until they pass it is a candidate, not an installed release.
 - **Installed on the Mac:** `rust-v0.155.1` (SHA-256 `a25c392d1bc5f45674575bbb8504ae12491e42c778b672c6ccdae5d33f1681d8`), which completed build, static verification, and version, help and sign-in checks on the real machine earlier.
 - **`rust-v0.11.0`** was rebuilt on the current builder through its pinned recipe and the release monitor's own steps: static verification passes (17,972,316 bytes, SHA-256 `660dcc106e52177a377161ae6853a0d03588dc4beee851e1a1d5158a9f223552`). This is a different binary from the one that was verified on the Mac (`e4012df4…`), because the build paths differ; it has static verification only.
-- **The other final releases:** the 42 from 0.149.0 to 0.172.0 stage cleanly and have recipes; their builds run as a batch and are recorded per release in the ledger described below. The 145 older final releases have no recipe yet, except 0.4.0 and 0.11.0.
+- **Every final release has a recipe.** All 187 route to one: the 42 from 0.149.0 to 0.172.0 through the latest track, 144 older ones (0.2.0 to 0.148.0) through the older track described below, and 0.11.0 through its reviewed recipe. Having a recipe means the release stages against its own commit; it says nothing yet about the binary. The builds run as two batches and each release is recorded in a ledger: `rust-release-status.tsv` has the current row per release, with the binary digest where one was built and the step and first error where one failed. Every binary built so far has static verification only.
 
 `RELEASE_MATRIX.md` has the per-release record and the rules for calling a release complete.
 <!-- status:end -->
@@ -18,6 +18,8 @@ As of 2026-11-30:
 The official repository has 1,549 `rust-v*` tags as of 2026-11-30; 187 of them are final GitHub releases (`rust-v0.2.0` to `rust-v0.172.0`). `rust-release-catalog.tsv` lists every tag with its release kind, `rust-release-classification.tsv` its dependency and source surface, and `BACKPORT_FAMILIES.md` the 18 compatibility families they fall into.
 
 `codex-code-mode-host` is not built for this target and is reported separately from the CLI. It needs rusty_v8 with the V8 sandbox, which requires a 64-bit pointer-compression cage; upstream publishes no `i686-apple-darwin` archive and has no macOS x86 source build. The backport turns the feature off by default on 32-bit macOS only, and every build records `unsupported-rusty-v8-sandbox-i686-apple-darwin`. The ordinary CLI and its direct tool path are unaffected.
+
+From 0.117 to 0.146 there is no separate helper to leave out: the CLI itself links V8 through `codex-code-mode`. For those releases the kit removes the code that drives the engine and replaces the `v8` crate by a stand-in (see the older track below); running a code-mode cell then reports `code mode is unavailable in this build`. Releases before 0.117 have no code mode, and their builds record `not-in-this-release` for the helper.
 
 ## What the kit changes
 
@@ -30,6 +32,13 @@ The official repository has 1,549 `rust-v*` tags as of 2026-11-30; 187 of them a
   - Sign-in: the `webbrowser` crate calls an `NSWorkspace` selector that does not exist on 10.6 and aborts; the local copy uses `/usr/bin/open`. The auth client uses Rustls, and the entry point runs inside an autorelease pool (`codex-macos-autorelease-pool*.patch`, five layouts).
   - User verification binds LocalAuthentication, which has no 32-bit form. From 0.164 the kit narrows the crate's `target_os = "macos"` predicates to exclude x86 (`scripts/exclude-x86-from-macos-cfg.py`, or the equivalent reviewed patch for 0.171 and later); earlier releases use a feature gate.
   - `ring`, `mio`, `tokio`, `serial2`, `security-framework` and `webbrowser` are replaced by patched local copies of exactly the versions the release locks.
+- `patches/older/` and `scripts/stage-older-cross.sh` make the same changes for the releases before 0.149, whose manifests and sources are arranged in too many ways for context patches. Nothing there depends on a manifest layout:
+  - The replaced crates are copied from the downloaded registry at exactly the locked version, after each archive was checked against the checksum in the release's own `Cargo.lock`, and patched in place. `scripts/patch-local-crates.py` adds their `[patch.crates-io]` entries and proves that the manifest changed in no other way.
+  - `webbrowser` before 1.2 gets the same `/usr/bin/open` replacement without the option it does not have yet. `aws-lc-sys` 0.37.0 (0.99 to 0.116) links and runs a test program in its build script even in a cross build; it is replaced by a copy with the fix `aws-lc-sys` made in 0.39.
+  - 0.105 to 0.139 have voice input, which brings two crates that do not compile here as published: `coreaudio-sys` generates its bindings from the SDK's headers, and its users name three constants the 10.6 SDK does not have yet (two are 10.6 values under newer names, the third a flag 10.6 never sets); `mach2` 0.4 re-exports for both Intel architectures a module it only declares for the 64-bit one. Both get a small patch.
+  - 0.143 to 0.148 read the system proxy settings natively. They get the proxy, Rustls and autorelease-pool changes of the latest track, recut for the ways that code was arranged before 0.149 and chosen by what the tree contains. Before 0.148 the client could not be told to use Rustls at all; the patch brings that switch with it and, like upstream from 0.148, installs the Rustls crypto provider first.
+  - 0.117 to 0.146: `scripts/stub-v8-for-code-mode.py` keeps the message types of `code-mode/src/runtime/mod.rs` and the signature of `spawn_runtime`, which now returns an error, and drops everything that drove an isolate. The `v8` crate becomes `patches/older/v8-stub`, which spells the few names the remaining code still mentions and keeps the real crate's dependency declarations so that the lock does not move. The rule is checked against the release's commit before anything is edited.
+  - Every older release is compiled with the patched Rust 1.95, whatever it pins (1.88 to 1.93, or nothing), with lints that arrived since capped at warnings.
 - `AWS_LC_SYS_NO_ASM=1` with `AWS_LC_SYS_CMAKE_BUILDER=0` selects AWS-LC's portable C implementation.
 - The release profile uses eight code-generation units without LTO: one large unit exceeds i386 Mach-O's 24-bit scattered-relocation limit.
 
@@ -89,7 +98,20 @@ The latest-track scripts stage all 42 final releases from 0.149.0 to 0.172.0. `s
 
 `scripts/automation/backport-batch.py` builds a list of releases one after another through the same steps the monitor uses and appends one row per release to a ledger: commit, recipe, result, binary digest, verification level, or the step that failed and its first error. Checkouts and intermediate objects are removed after each release; the binaries are kept under `<work root>/artifacts/`. Nothing in the batch touches the Mac.
 
-Releases before 0.149 lock other versions of the replaced crates and need their own recipes. The survey records the first obstacle of each: in 0.148 the 32-bit source patch no longer finds `exec-server/src/no_follow/unix.rs`; from 0.147 down `webbrowser` is an older version than the local copy, and from 0.138 down so are `tokio` and `mio`. The first two historical families are done the earlier way, with `scripts/stage-family-0N-cross.sh` and `scripts/build-family-cross.sh` and a reviewed lock patch per release: `rust-v0.4.0` and `rust-v0.11.0` are complete on the Mac.
+The older track covers the 145 final releases before 0.149. `scripts/survey-older-stageability.sh` asks `stage-older-cross.sh --print-selection` for each one; that reads nothing but the release's commit, so the whole survey takes five minutes and checks nothing out. `rust-release-older-layouts.tsv` is its result: all 145 stage. `scripts/automation/make-older-recipes.py` groups them into 23 recipes for 144 releases; `rust-v0.11.0` keeps the reviewed recipe that already lists it. A recipe of this track pins the patches its own releases take and no others, so work on one group does not change the recipes of the rest.
+
+One release of the track is built like this:
+
+```sh
+export CODEX_TAG=rust-v0.63.0 CODEX_COMMIT=$(git -C /work/checkout rev-parse HEAD)
+export CARGO_HOME=/work/older/cargo-home CARGO_TARGET_DIR=/work/older/target/$CODEX_TAG
+export CODEX_SL_TOOLCHAINS='1.95.0=/mnt/d/codex-snowleopard-build/rust-build'
+bash /kit/scripts/stage-older-release.sh /work/checkout      # a clean checkout of the tag
+bash /kit/scripts/build-older-cross.sh --check /work/checkout   # optional: type-check only, every failing crate
+bash /kit/scripts/build-older-cross.sh /work/checkout
+```
+
+The early releases are small: 0.3.0 builds in seven minutes in a 3 GiB container. `rust-v0.4.0` and `rust-v0.11.0` were completed on the Mac earlier with the first two family recipes (`scripts/stage-family-0N-cross.sh`, `scripts/build-family-cross.sh` and a reviewed lock patch per release); those binaries are the ones with physical evidence.
 
 `scripts/build-snow-leopard.sh` and the patch directories outside `patches/latest` and `patches/families` are the first, Rust 1.78-era backport of commit `31d0d7a305305ad557035a2edcab60b6be5018d8`. It is kept as a small known baseline and is not evidence for any release.
 
@@ -124,4 +146,4 @@ Credentials, Apple SDKs, cached crates, build outputs, and generated binaries st
 python -m unittest discover -s tests -p 'test_*.py'
 ```
 
-The memory-governor and installer tests need Linux and are skipped elsewhere; run them in the builder image.
+The memory-governor and installer tests need Linux and are skipped elsewhere; run them in the builder image. The test that compiles the V8 stand-in needs a `rustc` on the path. On Windows the scripts' `python3` must be Python 3.11 or newer.

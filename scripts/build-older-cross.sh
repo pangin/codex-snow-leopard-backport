@@ -8,6 +8,8 @@
 #
 # With --check the release is only type-checked for the target, which finds
 # what its sources need long before a full build would, and links nothing.
+# It goes on past a crate that fails, so one run reports every crate that
+# does not compile.
 set -euo pipefail
 
 check_only=false
@@ -202,7 +204,7 @@ build_binary() {
 
 if [[ "$check_only" == true ]]; then
     python3 "$script_root/scripts/memory-governor.py" -- \
-        "$cargo" check "${aws_lc_profile[@]}" --release --locked --offline \
+        "$cargo" check "${aws_lc_profile[@]}" --keep-going --release --locked --offline \
         -p codex-cli --bin codex --target i686-apple-darwin
     check_lock
     echo "checked $CODEX_TAG for i686-apple-darwin" >&2

@@ -21,6 +21,8 @@ SURVEY = ROOT / "scripts" / "survey-older-stageability.sh"
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 CRATE_PATCHES = {
     "aws-lc-sys": ROOT / "patches/older/aws-lc-sys-skip-memcmp-check-when-cross.patch",
+    "coreaudio-sys": ROOT / "patches/older/coreaudio-sys-names-newer-than-10.6.patch",
+    "mach2": ROOT / "patches/older/mach2-thread-status-on-32-bit-x86.patch",
     "ring": ROOT / "patches/latest/ring-i686-apple-darwin.patch",
     "mio": ROOT / "patches/latest/mio-fdupfd-snow-leopard.patch",
     "tokio": ROOT / "patches/latest/tokio-fdupfd-snow-leopard.patch",
@@ -32,10 +34,10 @@ HUNK_RE = re.compile(r"@@ -(\d+)(?:,\d+)? \+\d+(?:,\d+)? @@")
 def preimage(*patches: Path) -> dict[str, str]:
     """Build, for each file the patches touch, a file they all apply to.
 
-    Every hunk's old lines are put where the hunk expects them. Patches that
-    are applied one after another only work here when their hunks touch
-    different regions, which Git then finds again after the earlier ones
-    moved them.
+    Every hunk's old lines are put where the hunk expects them, or below the
+    hunk before when that place is taken. Patches that are applied one after
+    another only work here when their hunks touch different regions, which
+    Git then finds again after the earlier ones moved them.
     """
     regions: dict[str, list[tuple[int, list[str]]]] = {}
     current: list[str] | None = None
@@ -56,9 +58,11 @@ def preimage(*patches: Path) -> dict[str, str]:
     files: dict[str, str] = {}
     for name, hunks in regions.items():
         lines: list[str] = []
-        for start, old in sorted(hunks):
-            assert start > len(lines), f"{name}: hunks overlap at line {start}"
-            lines.extend("// filler" for _ in range(start - 1 - len(lines)))
+        for start, old in sorted(hunks, key=lambda hunk: hunk[0]):
+            # Patches cut from different versions of a file may name the same
+            # lines; such a hunk goes right below the one before it, where
+            # Git still finds it by its context.
+            lines.extend("// filler" for _ in range(max(1, start - 1 - len(lines))))
             lines.extend(old)
         files[name] = "\n".join(lines) + "\n"
     return files
@@ -239,6 +243,34 @@ class OlderTrackStage(unittest.TestCase):
         self.assertEqual(refused.returncode, 1)
         self.assertIn("locks aws-lc-sys 0.36.0, whose build script cannot cross-compile", refused.stderr)
 
+    def test_the_audio_bindings_get_the_names_the_old_sdk_lacks(self) -> None:
+        commit = self.release(self.FULL | {"coreaudio-sys": "0.2.17"})
+        selection = self.stage(commit, "--print-selection")
+        self.assertEqual(selection.returncode, 0, selection.stderr)
+        self.assertIn("coreaudio-sys=0.2.17", selection.stdout.split())
+        self.assertEqual(self.stage(commit).returncode, 0)
+        bindings = (self.checkout / "codex-rs/patches/coreaudio-sys/src/lib.rs").read_text(encoding="utf-8")
+        # The values are the ones Mac OS X 10.6 has under its older names.
+        self.assertIn("pub const kAudioObjectPropertyScopeInput: ::std::os::raw::c_uint = 0x696e_7074;", bindings)
+        self.assertIn("pub const kAudioObjectPropertyScopeOutput: ::std::os::raw::c_uint = 0x6f75_7470;", bindings)
+        self.assertEqual((0x696E7074).to_bytes(4, "big"), b"inpt")
+        self.assertEqual((0x6F757470).to_bytes(4, "big"), b"outp")
+        self.assertIn("pub const kAudioUnitRenderAction_DoNotCheckRenderArgs: ::std::os::raw::c_uint = 1 << 9;",
+                      bindings)
+        # The same voice input brings mach2 0.4, which needs its module on x86.
+        commit = self.release(self.FULL | {"coreaudio-sys": "0.2.17", "mach2": "0.4.3"})
+        self.assertIn("mach2=0.4.3", self.stage(commit, "--print-selection").stdout.split())
+        self.assertEqual(self.stage(commit).returncode, 0)
+        status = (self.checkout / "codex-rs/patches/mach2/src/thread_status.rs").read_text(encoding="utf-8")
+        self.assertIn('#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]\nmod x86_64 {', status)
+        # A later mach2 is left as locked.
+        later = self.stage(self.release(self.FULL | {"mach2": "0.6.0"}), "--print-selection")
+        self.assertIn("mach2=none", later.stdout.split())
+        # Bindings of another generation are not patched by guesswork.
+        refused = self.stage(self.release(self.FULL | {"coreaudio-sys": "0.3.0"}), "--print-selection")
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("locks coreaudio-sys 0.3.0, which this track has no patch for", refused.stderr)
+
     def test_a_release_without_the_optional_crates_gets_only_the_four(self) -> None:
         commit = self.release(self.EARLY)
         selection = self.stage(commit, "--print-selection")
@@ -246,7 +278,7 @@ class OlderTrackStage(unittest.TestCase):
         self.assertEqual(
             selection.stdout.split(),
             ["mio=1.0.4", "tokio=1.46.1", "serial2=none", "webbrowser=none", "aws-lc-sys=none",
-             "v8=none", "source=none"],
+             "coreaudio-sys=none", "mach2=none", "v8=none", "source=none"],
         )
         self.assertEqual(self.stage(commit).returncode, 0)
         self.assertEqual(
@@ -279,8 +311,8 @@ class OlderTrackStage(unittest.TestCase):
         self.assertEqual(header.split("\t")[:3], ["ref", "commit", "rust_pin"])
         self.assertEqual(first.split("\t")[:2], ["rust-v0.9.0", old])
         self.assertEqual(first.split("\t")[9:11],
-                         ["mio=1.0.4;tokio=1.46.1;serial2=none;webbrowser=none;aws-lc-sys=none;v8=none;"
-                          "source=none", "ok"])
+                         ["mio=1.0.4;tokio=1.46.1;serial2=none;webbrowser=none;aws-lc-sys=none;"
+                          "coreaudio-sys=none;mach2=none;v8=none;source=none", "ok"])
         self.assertEqual(second.split("\t")[4], "2.11.1,3.5.1")
         self.assertIn("serial2=0.2.31;webbrowser=1.0.5", second.split("\t")[9])
 
@@ -344,7 +376,37 @@ class OlderTrackStage(unittest.TestCase):
     )
 
     def proxy_era_sources(self) -> dict[str, str]:
-        return {name[len("codex-rs/"):]: text for name, text in preimage(*self.PROXY_ERA).items()}
+        """The sources of a release like 0.148, whose builder has the Rustls switch."""
+        sources = {name[len("codex-rs/"):]: text for name, text in preimage(*self.PROXY_ERA).items()}
+        builder = sources["http-client/src/client_builder.rs"]
+        sources["http-client/src/client_builder.rs"] = builder.replace(
+            "// filler", "// pub(crate) fn with_rustls_tls(mut self) -> Self {", 1
+        )
+        return sources
+
+    def test_a_client_builder_without_the_rustls_switch_gets_it_with_the_patch(self) -> None:
+        # 0.146 and 0.147: the same files as 0.148, but the builder cannot
+        # yet be told to use Rustls.
+        latest_auth = self.PROXY_ERA[1]
+        switch = ROOT / "patches/older/codex-snow-leopard-rustls-auth-client-builder.patch"
+        # The older patch is the switch followed by the latest track's change.
+        self.assertTrue(switch.read_text(encoding="utf-8").endswith(latest_auth.read_text(encoding="utf-8")))
+        only_switch = self.root / "switch-only.patch"
+        only_switch.write_text(
+            switch.read_text(encoding="utf-8")[: -len(latest_auth.read_text(encoding="utf-8"))],
+            encoding="utf-8", newline="\n",
+        )
+        patches = (self.PROXY_ERA[0], only_switch, latest_auth, *self.PROXY_ERA[2:])
+        sources = {name[len("codex-rs/"):]: text for name, text in preimage(*patches).items()}
+        commit = self.release(self.FULL, extra=sources)
+        selection = self.stage(commit, "--print-selection")
+        self.assertEqual(selection.returncode, 0, selection.stderr)
+        self.assertIn("codex-snow-leopard-rustls-auth-client-builder.patch", selection.stdout)
+        self.assertEqual(self.stage(commit).returncode, 0)
+        builder = (self.checkout / "codex-rs/http-client/src/client_builder.rs").read_text(encoding="utf-8")
+        self.assertIn("pub(crate) fn with_rustls_tls(mut self) -> Self {", builder)
+        self.assertLess(builder.index("ensure_rustls_crypto_provider();"), builder.index(".use_rustls_tls();"))
+        self.assertIn(".with_rustls_tls()", builder)
 
     def test_a_release_that_reads_system_proxies_gets_its_source_patches(self) -> None:
         commit = self.release(self.FULL, extra=self.proxy_era_sources())
@@ -381,7 +443,7 @@ class OlderTrackStage(unittest.TestCase):
         # login crate hands the factory a builder.
         layouts = {
             "the factory builds the auth client": older / "codex-snow-leopard-rustls-auth-factory.patch",
-            "login hands over a builder": older / "codex-snow-leopard-rustls-auth-login-builder.patch",
+            "login hands over a builder": older / "codex-snow-leopard-rustls-auth-factory-reqwest.patch",
         }
         for label, auth in layouts.items():
             with self.subTest(label):
@@ -402,8 +464,12 @@ class OlderTrackStage(unittest.TestCase):
                                  "source=" + ",".join(patch.name for patch in patches))
                 result = self.stage(commit)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                login = (self.checkout / "codex-rs/login/src/auth/default_client.rs").read_text()
-                self.assertTrue("use_rustls_tls()" in login or "build_rustls_client" in login)
+                rs = self.checkout / "codex-rs"
+                self.assertIn("build_rustls_", (rs / "login/src/auth/default_client.rs").read_text())
+                # Rustls is asked for only after its crypto provider is installed.
+                factory = (rs / "http-client/src/outbound_proxy.rs").read_text(encoding="utf-8")
+                self.assertLess(factory.index("ensure_rustls_crypto_provider();"),
+                                factory.index(".use_rustls_tls()"))
                 self.git("reset", "-q", "--hard")
                 self.git("clean", "-qfd")
 

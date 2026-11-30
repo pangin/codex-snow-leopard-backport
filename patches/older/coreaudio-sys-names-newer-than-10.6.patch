@@ -1,0 +1,16 @@
+diff --git a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -4,3 +4,12 @@
+ #![allow(non_upper_case_globals)]
+ 
+ include!(concat!(env!("OUT_DIR"), "/coreaudio.rs"));
++
++// Snow Leopard backport: the bindings above are generated from the SDK's
++// headers, and the Mac OS X 10.6 SDK does not have these three names yet.
++// The two scopes are the values 10.6 calls kAudioDevicePropertyScopeInput
++// and kAudioDevicePropertyScopeOutput; the render flag is one that 10.6
++// never sets.
++pub const kAudioObjectPropertyScopeInput: ::std::os::raw::c_uint = 0x696e_7074; // 'inpt'
++pub const kAudioObjectPropertyScopeOutput: ::std::os::raw::c_uint = 0x6f75_7470; // 'outp'
++pub const kAudioUnitRenderAction_DoNotCheckRenderArgs: ::std::os::raw::c_uint = 1 << 9;
