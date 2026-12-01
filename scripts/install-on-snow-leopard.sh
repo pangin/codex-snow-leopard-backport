@@ -5,7 +5,8 @@
 # ~/.codex and are not touched.
 #
 # The previous default is left in place and reported, so the caller can copy it
-# off the Mac before removing it.
+# off the Mac before removing it. A second build of a release that is already
+# installed goes into v<version>-<first twelve digits of its SHA-256>.
 set -eu
 
 if [ "$#" -ne 3 ]; then
@@ -64,8 +65,16 @@ fi
 
 mkdir -p "$version_dir" "$(dirname "$link")"
 if [ -e "$target" ] && [ "$(sha256_of "$target")" != "$expected_sha256" ]; then
-    echo "a different binary is already installed at $target" >&2
-    exit 1
+    # The same release, built again. It goes beside the build that is there,
+    # which stays where it is for a rollback, in a directory that also names
+    # the new file.
+    version_dir="$install_root/v$expected_version-$(printf '%s' "$expected_sha256" | cut -c1-12)"
+    target="$version_dir/codex"
+    mkdir -p "$version_dir"
+    if [ -e "$target" ] && [ "$(sha256_of "$target")" != "$expected_sha256" ]; then
+        echo "a different binary is already installed at $target" >&2
+        exit 1
+    fi
 fi
 if [ ! -e "$target" ]; then
     cp -p "$candidate" "$target.incoming"

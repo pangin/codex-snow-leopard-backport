@@ -70,9 +70,14 @@ CRATE_INPUTS = {
     "coreaudio-sys": ("patches/older/coreaudio-sys-names-newer-than-10.6.patch",),
     "mach2": ("patches/older/mach2-thread-status-on-32-bit-x86.patch",),
     "cpal": ("patches/older/cpal-format-flags-from-10.6-headers.patch",),
+    "os_info": ("patches/latest/os-info-sw-vers-i686-macos.patch",),
     "v8": ("patches/older/v8-stub/lib.rs",),
 }
-CRATE_SCRIPTS = {"v8": ("scripts/stub-v8-for-code-mode.py",)}
+# reqwest has no patch file: a rule rewrites its copy.
+CRATE_SCRIPTS = {
+    "reqwest": ("scripts/reqwest-rustls-by-default.py",),
+    "v8": ("scripts/stub-v8-for-code-mode.py",),
+}
 # Rules a selection applies to the release's own crates, and their scripts.
 RULE_SCRIPTS = {"realtime-webrtc": ("scripts/exclude-x86-from-macos-cfg.py",)}
 # Where a source patch named in a selection is kept.
@@ -134,7 +139,9 @@ def packages(row: dict[str, str], selection: dict[str, str]) -> list[str]:
         locked[name] = chosen
     # Where the CLI links V8, the crate is replaced by the kit's stand-in; an
     # aws-lc-sys that cannot cross-compile and coreaudio-sys by patched copies.
-    for name in ("aws-lc-sys", "coreaudio-sys", "mach2", "cpal", "v8"):
+    # reqwest where its clients are made to start with Rustls, and an os_info
+    # that would otherwise ask Foundation without an autorelease pool.
+    for name in ("aws-lc-sys", "coreaudio-sys", "mach2", "cpal", "os_info", "reqwest", "v8"):
         if selection.get(name, "none") != "none":
             locked[name] = selection[name]
     return [f"{name}@{locked[name]}" for name in sorted(locked)]
@@ -143,9 +150,9 @@ def packages(row: dict[str, str], selection: dict[str, str]) -> list[str]:
 def inputs(root: Path, selection: dict[str, str]) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
     """The scripts and patches one selection is staged and built with."""
     scripts, patches = list(SCRIPTS), list(PATCH_FILES)
-    for crate in sorted(CRATE_INPUTS):
+    for crate in sorted(set(CRATE_INPUTS) | set(CRATE_SCRIPTS)):
         if selection.get(crate, "none") != "none":
-            patches += CRATE_INPUTS[crate]
+            patches += CRATE_INPUTS.get(crate, ())
             scripts += CRATE_SCRIPTS.get(crate, ())
     for rule in sorted(RULE_SCRIPTS):
         if selection.get(rule, "none") != "none":

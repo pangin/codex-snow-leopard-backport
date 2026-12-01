@@ -62,6 +62,12 @@ if [ ! -x "$binary" ]; then
     echo "not executable: $binary" >&2
     exit 1
 fi
+# The request is made from a directory of its own, so a path given relative
+# to this one has to be made absolute first.
+case "$binary" in
+    /*|[A-Za-z]:/*) ;;
+    *) binary="$(pwd)/$binary" ;;
+esac
 
 # What is kept of the output: no key, and of a URL only scheme and host.
 redact() {
@@ -75,7 +81,12 @@ fail_with_output() {
     output_file=$2
     echo "$message" >&2
     if [ -s "$output_file" ]; then
-        redact <"$output_file" | grep -E -i 'error|status|warning|retry|reconnect' | head -12 >&2 || true
+        if redact <"$output_file" | grep -E -i 'error|status|warning|retry|reconnect' >/dev/null; then
+            redact <"$output_file" | grep -E -i 'error|status|warning|retry|reconnect' | head -12 >&2
+        else
+            # Nothing that looks like a failure: show how it ended instead.
+            redact <"$output_file" | tail -n 6 >&2
+        fi
     fi
     exit 1
 }

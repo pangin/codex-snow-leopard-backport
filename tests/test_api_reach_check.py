@@ -65,7 +65,8 @@ ANSWERED_WITHOUT_URL = (
 
 @unittest.skipUnless(shutil.which("sh"), "needs a POSIX shell")
 class ApiReach(unittest.TestCase):
-    def check(self, output: str, then: str = "exit 1", limit: str = "20") -> subprocess.CompletedProcess[str]:
+    def check(self, output: str, then: str = "exit 1", limit: str = "20",
+              relative: bool = False) -> subprocess.CompletedProcess[str]:
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         base = Path(directory.name)
@@ -79,8 +80,9 @@ class ApiReach(unittest.TestCase):
         )
         binary.chmod(0o755)
         return subprocess.run(
-            ["sh", CHECK.as_posix(), binary.as_posix(), "0.172.0"],
+            ["sh", CHECK.as_posix(), "codex" if relative else binary.as_posix(), "0.172.0"],
             env=os.environ | {"TMPDIR": base.as_posix(), "CODEX_SL_REACH_LIMIT": limit},
+            cwd=base if relative else None,
             capture_output=True, text=True, check=False,
         )
 
@@ -90,6 +92,18 @@ class ApiReach(unittest.TestCase):
         for line in ("key_given=stdin", "https_answer=401", "websocket_answer=401",
                      "transport_error_lines=0", "test-api-reach-on-snow-leopard: PASS"):
             self.assertIn(line + NEWLINE, result.stdout)
+
+    def test_a_binary_named_relative_to_the_current_directory_is_still_found(self) -> None:
+        # The device run names the candidate relative to the home directory,
+        # and the request is made from a directory of its own.
+        result = self.check(ANSWERED_ON_BOTH, relative=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("https_answer=401" + NEWLINE, result.stdout)
+
+    def test_an_ending_that_names_no_failure_is_shown_as_it_is(self) -> None:
+        result = self.check("codex: something this check has no word for")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("something this check has no word for", result.stderr)
 
     def test_an_answer_on_the_websocket_alone_does_not(self) -> None:
         result = self.check(WEBSOCKET_ONLY)

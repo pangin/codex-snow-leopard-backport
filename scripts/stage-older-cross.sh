@@ -147,6 +147,39 @@ if [[ "$cpal_version" =~ ^0\.15\.[0-9]+$ ]]; then
     cpal_patched=$cpal_version
 fi
 
+# reqwest. A client built with its default features uses the system's TLS,
+# which on Mac OS X 10.6 ends at version 1.0: no request reaches a service.
+# From 0.42 the workspace compiles Rustls into reqwest as well, which shows
+# in the lock as a dependency of reqwest on rustls. There
+# reqwest-rustls-by-default.py makes Rustls the backend a client starts with
+# on 32-bit macOS. A release before that has no Rustls to start with: it
+# builds and runs, and nothing it sends leaves the Mac.
+reqwest_rustls=
+reqwest_versions=$(locked_versions reqwest | grep -E '^0\.12\.' || true)
+if [[ "$reqwest_versions" == *$'\n'* ]]; then
+    echo "$CODEX_TAG locks reqwest 0.12 at several versions: ${reqwest_versions//$'\n'/ }" >&2
+    exit 1
+fi
+if [[ -n "$reqwest_versions" ]] && awk -v version="$reqwest_versions" '
+        /^\[\[package\]\]$/ { n = ""; v = ""; inside = 0 }
+        /^name = / { n = $0; gsub(/^name = "|"$/, "", n) }
+        /^version = / { v = $0; gsub(/^version = "|"$/, "", v) }
+        /^dependencies = \[/ { inside = (n == "reqwest" && v == version); next }
+        inside && /^\]/ { inside = 0 }
+        inside && /^ "rustls("| )/ { found = 1 }
+        END { exit !found }
+    ' <<< "$release_lock"; then
+    reqwest_rustls=$reqwest_versions
+fi
+# os_info. From 3.14 it reads the system version through Foundation, from
+# whichever thread asks and without an autorelease pool, and on 10.6 every
+# such call logs a leak to standard error. 32-bit macOS asks sw_vers, which
+# is the crate's own fallback and all that earlier versions did.
+os_info_patched=
+if locked_versions os_info | grep -Fxq 3.14.0; then
+    os_info_patched=$(single_version os_info)
+fi
+
 local_crates=(ring security-framework mio tokio)
 [[ -n "$serial2_version" ]] && local_crates+=(serial2)
 [[ -n "$webbrowser_version" ]] && local_crates+=(webbrowser)
@@ -154,6 +187,8 @@ local_crates=(ring security-framework mio tokio)
 [[ -n "$coreaudio_sys_version" ]] && local_crates+=(coreaudio-sys)
 [[ -n "$mach2_patched" ]] && local_crates+=(mach2)
 [[ -n "$cpal_patched" ]] && local_crates+=(cpal)
+[[ -n "$reqwest_rustls" ]] && local_crates+=(reqwest)
+[[ -n "$os_info_patched" ]] && local_crates+=(os_info)
 
 # Source patches, chosen by what the tree contains. Each entry is a patch
 # file below patches/; a release that needs none stages with none.
@@ -276,6 +311,8 @@ if [[ "$mode" == "--print-selection" ]]; then
     printf 'coreaudio-sys=%s\n' "${coreaudio_sys_version:-none}"
     printf 'mach2=%s\n' "${mach2_patched:-none}"
     printf 'cpal=%s\n' "${cpal_patched:-none}"
+    printf 'reqwest=%s\n' "${reqwest_rustls:-none}"
+    printf 'os_info=%s\n' "${os_info_patched:-none}"
     printf 'v8=%s\n' "${v8_version:-none}"
     printf 'realtime-webrtc=%s\n' "${realtime_webrtc:-none}"
     if [[ ${#source_patches[@]} -eq 0 ]]; then
@@ -391,6 +428,14 @@ fi
 if [[ -n "$cpal_patched" ]]; then
     stage_crate cpal "$cpal_patched"
     apply_crate_patch cpal "$older_patches/cpal-format-flags-from-10.6-headers.patch"
+fi
+if [[ -n "$reqwest_rustls" ]]; then
+    stage_crate reqwest "$reqwest_rustls"
+    python3 "$script_root/scripts/reqwest-rustls-by-default.py" "$codex_rs/patches/reqwest"
+fi
+if [[ -n "$os_info_patched" ]]; then
+    stage_crate os_info "$os_info_patched"
+    apply_crate_patch os_info "$latest_patches/os-info-sw-vers-i686-macos.patch"
 fi
 if [[ -n "$v8_version" ]]; then
     # The stand-in needs nothing of the real crate but its manifest.

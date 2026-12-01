@@ -1,6 +1,6 @@
 ref	published	commit	family	rust_pin	route	recipe	build	binary_sha256	verification	detail
-rust-v0.172.0	2026-11-24	3d86e43b075adeba2193ec5c22ac92f55afd82e6	slf-18-3b4ffc69e815	1.99.1	canary_required	latest-slf18-rust1.99.1-172f680f	not built		none	recipe exists; not built yet
-rust-v0.171.0	2026-11-20	ccf9be8cc458bd6b8336fe84d68d8893f2691a5e	slf-18-3b4ffc69e815	1.99.1	canary_required	latest-slf18-rust1.99.1-172f680f	not built		none	recipe exists; not built yet
+rust-v0.172.0	2026-11-24	3d86e43b075adeba2193ec5c22ac92f55afd82e6	slf-18-3b4ffc69e815	1.99.1	ready	latest-slf18-rust1.99.1-172f680f	built	803c6ef265e1caf94ebfa8712d573a2911f221b73392114e80faaa59e6554533	physical	version; help; terminal UI (sign-in menu, device-code screen); completion; sign-in checks: status, API key, browser callback wait, device authorisation polling; API request answered over HTTPS and WebSocket; on the Mac, 2026-12-01
+rust-v0.171.0	2026-11-20	ccf9be8cc458bd6b8336fe84d68d8893f2691a5e	slf-18-3b4ffc69e815	1.99.1	ready	latest-slf18-rust1.99.1-172f680f	not built		none	recipe exists; not built yet
 rust-v0.170.0	2026-11-18	29eb79e9866b3262a777fdf8195c1b9e63684c91	slf-18-3b4ffc69e815	1.95.0	canary_required	latest-slf18-rust1.95.0-ddfe6fc0	not built		none	recipe exists; not built yet
 rust-v0.169.1	2026-11-17	c376cf7396eff83ce4c6ac61b9553df142e7a0be	slf-18-3b4ffc69e815	1.95.0	canary_required	latest-slf18-rust1.95.0-ddfe6fc0	not built		none	recipe exists; not built yet
 rust-v0.169.0	2026-11-13	d32063f96c2dff1dc96af839b3952abb6acfeda4	slf-18-3b4ffc69e815	1.95.0	canary_required	latest-slf18-rust1.95.0-ddfe6fc0	not built		none	recipe exists; not built yet
@@ -41,148 +41,148 @@ rust-v0.150.1	2026-08-27	90854393966b21e9ebfd21b122334eb09a20c93d	slf-14-4f8b7c1
 rust-v0.150.0	2026-08-26	3b3b4f8fb3f6403e72c2d0533ed0d2f309c59717	slf-14-4f8b7c18934f	1.95.0	canary_required	latest-slf14-rust1.95.0-388761ff	not built		none	recipe exists; not built yet
 rust-v0.149.1	2026-08-24	ff29a44391deccde0aba0f8390337d7f3c319ea4	slf-14-4f8b7c18934f	1.95.0	canary_required	latest-slf14-rust1.95.0-388761ff	not built		none	recipe exists; not built yet
 rust-v0.149.0	2026-08-20	758ef40f50c1a458425c7cfbf1eb12cbc07af0b0	slf-14-4f8b7c18934f	1.95.0	canary_required	latest-slf14-rust1.95.0-388761ff	not built		none	recipe exists; not built yet
-rust-v0.148.0	2026-08-18	3ba0f711642a888aec92a611a3f3b2211157ff89	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-4a5988d8	not built		none	recipe exists; not built yet
-rust-v0.147.0	2026-08-07	be6e8eac029b183056b7e4402879f15d2c85f61b	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-cd114812	not built		none	recipe exists; not built yet
-rust-v0.146.1	2026-08-05	79b4f03d35962b005b007a015113b38930711665	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-d98d4414	not built		none	recipe exists; not built yet
-rust-v0.146.0	2026-07-29	e363b08c9175ac1cbe5893615dd2cb9ddf95043b	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-d98d4414	not built		none	recipe exists; not built yet
-rust-v0.145.0	2026-07-21	25af12f7e61572b0bc18ddb1008be543b91519b0	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-2fb2acae	not built		none	recipe exists; not built yet
-rust-v0.144.6	2026-07-18	5d1fbf26c43abc65a203928b2e31561cb039e06d	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-885291d1	not built		none	recipe exists; not built yet
-rust-v0.144.5	2026-07-16	87db9bc18ba5bc82c1cb4e4381b44f693ee35623	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-885291d1	not built		none	recipe exists; not built yet
-rust-v0.144.4	2026-07-14	8c68d4c87dc54d38861f5114e920c3de2efa5876	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-885291d1	not built		none	recipe exists; not built yet
-rust-v0.144.3	2026-07-13	78ad6e6bfd1d3b6a209acd3ef82172a96b25179c	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-885291d1	not built		none	recipe exists; not built yet
-rust-v0.144.2	2026-07-13	a6645b6b8a656360fa16fb7e1c6721d0697d3d6a	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-885291d1	not built		none	recipe exists; not built yet
-rust-v0.144.1	2026-07-09	44918ea10c0f99151c6710411b4322c2f5c96bea	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-885291d1	not built		none	recipe exists; not built yet
-rust-v0.144.0	2026-07-09	767822446c7a594caa19609ca435281a9ec67e0d	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-885291d1	not built		none	recipe exists; not built yet
-rust-v0.143.0	2026-07-08	c4d748f586a84a3ed5b6aceb82e9a1db4abb1cda	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-ec4ea71e	not built		none	recipe exists; not built yet
-rust-v0.142.5	2026-07-01	26de83050b20f7e0ee211b9739e52ae00ce8032a	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-c380f4ad	not built		none	recipe exists; not built yet
-rust-v0.142.4	2026-06-29	d0fd96663e19a6cd5d6f315e3420c4d154562013	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-c380f4ad	not built		none	recipe exists; not built yet
-rust-v0.142.3	2026-06-26	e2b60462a7321517895dd94920661599303a7539	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-c380f4ad	not built		none	recipe exists; not built yet
-rust-v0.142.2	2026-06-25	390b0d254d658148751d0cca50ca41832c7894a1	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-c380f4ad	not built		none	recipe exists; not built yet
-rust-v0.142.1	2026-06-25	95da8fd25193fd58d1c5984eee20d1ef7bd50e77	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-c380f4ad	not built		none	recipe exists; not built yet
-rust-v0.142.0	2026-06-22	3a76f3ac68c8949d1cac6ea769b6ec7b8953a415	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-c380f4ad	not built		none	recipe exists; not built yet
-rust-v0.141.0	2026-06-18	3fb81667d30d9d24297216ea61fbfcc4351b2aa9	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-c380f4ad	not built		none	recipe exists; not built yet
-rust-v0.140.0	2026-06-15	6506579001c322927a3e4bd440563267a7ac6c1f	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-c380f4ad	not built		none	recipe exists; not built yet
-rust-v0.139.0	2026-06-09	a7dff904308535e965aee87680c1fc5ef1d19eec	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-3d48be68	not built		none	recipe exists; not built yet
-rust-v0.138.0	2026-06-08	c18e9f478bc940ef1ef8e1c426364c0fe3d86b73	slf-11-ecc68557868e	1.95.0	canary_required	older-slf11-63c9e36d	not built		none	recipe exists; not built yet
-rust-v0.137.0	2026-06-04	f221438b691b8f749d98f22077c93ebe01923fbe	slf-11-ecc68557868e	1.95.0	canary_required	older-slf11-63c9e36d	not built		none	recipe exists; not built yet
-rust-v0.136.0	2026-06-01	7ca611348db9446711ed16ed81c84095e3721cee	slf-11-ecc68557868e	1.95.0	canary_required	older-slf11-63c9e36d	not built		none	recipe exists; not built yet
-rust-v0.135.0	2026-05-28	4daceea869704f9f35e0a3949fc34711ef978a4e	slf-11-ecc68557868e	1.95.0	canary_required	older-slf11-63c9e36d	not built		none	recipe exists; not built yet
-rust-v0.134.0	2026-05-26	a75c443fdb64db48c3cf4bdb247c7ee52c0144c9	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-63c9e36d	not built		none	recipe exists; not built yet
-rust-v0.133.0	2026-05-21	9474e5cfc4494b0ba319352aa86ce436c59e65c8	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-63c9e36d	not built		none	recipe exists; not built yet
-rust-v0.132.0	2026-05-20	13595c36e218fcbd13df118eeadf00d4eb0e6d31	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-05e366ef	not built		none	recipe exists; not built yet
-rust-v0.131.0	2026-05-18	05eb8678451435cbc8d79c6d8254276289f2bdf1	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-05e366ef	not built		none	recipe exists; not built yet
-rust-v0.130.0	2026-05-08	58573da43ab697e8b79f152c53df4b42230395a8	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-05e366ef	not built		none	recipe exists; not built yet
-rust-v0.129.0	2026-05-07	2808a4deb181e5ca2b1293a1a5980938cb746861	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-05e366ef	not built		none	recipe exists; not built yet
-rust-v0.128.0	2026-04-30	e4310be51f617f5e60382038fa9cbf53a2429ca4	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-05e366ef	not built		none	recipe exists; not built yet
-rust-v0.125.0	2026-04-24	637f7dd6d737f3961e6bf32fbb3861c4953269c5	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-05e366ef	not built		none	recipe exists; not built yet
-rust-v0.124.0	2026-04-23	e9fb49366c93a1478ec71cc41ecee415a197d036	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-05e366ef	not built		none	recipe exists; not built yet
-rust-v0.123.0	2026-04-23	0785b66228dff87f891e291cb5686631865b6922	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-05e366ef	not built		none	recipe exists; not built yet
-rust-v0.122.0	2026-04-20	230dcadee609fa99d6162fe1107457030e5270a7	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-05e366ef	not built		none	recipe exists; not built yet
-rust-v0.121.0	2026-04-15	d65ed92a5e440972626965d0af9a6345179783bc	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-05e366ef	not built		none	recipe exists; not built yet
-rust-v0.120.0	2026-04-11	65319eb1400cbd2890c43d572263dabd25f18ba9	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-05e366ef	not built		none	recipe exists; not built yet
-rust-v0.119.0	2026-04-10	4a3466efbf84cfb7469eca94bbf6307166c9f48e	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-05e366ef	not built		none	recipe exists; not built yet
-rust-v0.118.0	2026-03-31	b630ce9a4e754d35a1f33e4366ba638d18626142	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-df0e6c17	not built		none	recipe exists; not built yet
-rust-v0.117.0	2026-03-26	4c70bff480af37b1bf1a9b352b8341060fe55755	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-df0e6c17	not built		none	recipe exists; not built yet
-rust-v0.116.0	2026-03-19	38771c9082535aa16b4c4d0395d3532f32f656ff	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-98d7fe54	not built		none	recipe exists; not built yet
-rust-v0.115.0	2026-03-16	f028679abb30051cec2434e624cd99975986b41b	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-98d7fe54	not built		none	recipe exists; not built yet
-rust-v0.114.0	2026-03-11	b9904c0ae4ecb773549efd6ea3fb05229402fdb9	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-98d7fe54	not built		none	recipe exists; not built yet
-rust-v0.113.0	2026-03-10	81c4928825d1e468447a17d6bc74b9abb48743f4	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-98d7fe54	not built		none	recipe exists; not built yet
-rust-v0.112.0	2026-03-08	0ec16b2d9dd7d92f5661b132afdf4df3abb3d443	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-98d7fe54	not built		none	recipe exists; not built yet
-rust-v0.111.0	2026-03-05	8c75cd9afcd405d134530e53c78e5e0e4e5312a3	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-98d7fe54	not built		none	recipe exists; not built yet
-rust-v0.110.0	2026-03-05	77aabe4218ab7ddaf4b6d471887bda043a4c16e6	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-98d7fe54	not built		none	recipe exists; not built yet
-rust-v0.107.0	2026-03-02	19f8797c0f62abecb347e817aac36d18c5fc554e	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-98d7fe54	not built		none	recipe exists; not built yet
-rust-v0.106.0	2026-02-26	ffd726a656403b69b75130025587d5e0a0d6b7d1	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-98d7fe54	not built		none	recipe exists; not built yet
-rust-v0.105.0	2026-02-25	a7eda6a29b3ee25549f385197ff109508dc49a90	slf-10-05592d942f22	1.93.0	canary_required	older-slf10-5569e75c	not built		none	recipe exists; not built yet
-rust-v0.104.0	2026-02-18	74d1f7b2b3af383bd3605344f3c842b194fd1d70	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-e1ff40c1	not built		none	recipe exists; not built yet
-rust-v0.103.0	2026-02-17	ff3d19f9022b154b9ab415f6ad128cd622608b1a	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-e1ff40c1	not built		none	recipe exists; not built yet
-rust-v0.102.0	2026-02-17	f59c7c1ab912c9bc5826e5ae60e49ff1b9b255ff	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-e1ff40c1	not built		none	recipe exists; not built yet
-rust-v0.101.0	2026-02-12	cf5f1868bc3df74739fc8e06e5c2e93728c5d8f9	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-e1ff40c1	not built		none	recipe exists; not built yet
-rust-v0.100.0	2026-02-12	8272f9a71ee7364d8de992418103628f8a17eb6f	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-e1ff40c1	not built		none	recipe exists; not built yet
-rust-v0.99.0	2026-02-11	ec9f76ce4f854c7d4f3c78c9b1bacbe128df286e	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-e1ff40c1	not built		none	recipe exists; not built yet
-rust-v0.98.0	2026-02-05	82464689ce0ba8a3b2065e73a8aa0cfdf2ad0625	slf-08-9d68770147bc	1.93.0	canary_required	older-slf08-3540a45f	not built		none	recipe exists; not built yet
-rust-v0.97.0	2026-02-05	4b415c72c9cb62dded0bb8eb5d4fcf9ddc90a8e3	slf-08-9d68770147bc	1.93.0	canary_required	older-slf08-3540a45f	not built		none	recipe exists; not built yet
-rust-v0.96.0	2026-02-04	2572f96fafb3156f79523bfbe2bc84f13e382167	slf-08-9d68770147bc	1.93.0	canary_required	older-slf08-3540a45f	not built		none	recipe exists; not built yet
-rust-v0.95.0	2026-02-04	12dbb76c812afaff8daf1f3a5acf1d5ef4a75cb1	slf-08-9d68770147bc	1.93.0	canary_required	older-slf08-3540a45f	not built		none	recipe exists; not built yet
-rust-v0.94.0	2026-02-02	dce99bc2595e58acc4d88a324f3ccab05cf5cd7d	slf-07-33faabf3ba60	1.93.0	canary_required	older-slf07-65c7e6fd	not built		none	recipe exists; not built yet
-rust-v0.93.0	2026-01-31	d86cf538f5e7d210ebb7a3493718aaaff40146da	slf-07-33faabf3ba60	1.93.0	canary_required	older-slf07-65c7e6fd	not built		none	recipe exists; not built yet
-rust-v0.92.0	2026-01-27	a09055074e082d70e8b92795b0cec1e969a6aaf9	slf-07-33faabf3ba60	1.92.0	canary_required	older-slf07-65c7e6fd	not built		none	recipe exists; not built yet
-rust-v0.91.0	2026-01-25	3684bc646e0f1123e76a90f03cfb1111358f1aa1	slf-07-33faabf3ba60	1.92.0	canary_required	older-slf07-65c7e6fd	not built		none	recipe exists; not built yet
-rust-v0.90.0	2026-01-25	b4e230f8de8f71d08f48c469443ed61a9f365af3	slf-07-33faabf3ba60	1.92.0	canary_required	older-slf07-65c7e6fd	not built		none	recipe exists; not built yet
-rust-v0.89.0	2026-01-22	605d43719efa7f62160904d2dcecc46a64bcd32e	slf-07-33faabf3ba60	1.92.0	canary_required	older-slf07-65c7e6fd	not built		none	recipe exists; not built yet
-rust-v0.88.0	2026-01-21	149625a4f983e1b3c8530abef1c863689d98a1cc	slf-07-33faabf3ba60	1.92.0	canary_required	older-slf07-65c7e6fd	not built		none	recipe exists; not built yet
-rust-v0.87.0	2026-01-16	8e8c884b7534d08b8cabccd26f37a8302b4bc4fd	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-d5f340f2	not built		none	recipe exists; not built yet
-rust-v0.86.0	2026-01-16	18057fdc30b10168ab18e8c1bb86c7a0a7772191	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-d5f340f2	not built		none	recipe exists; not built yet
-rust-v0.85.0	2026-01-15	4607330eff53e3ae39126afef76882042e14a03c	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-d5f340f2	not built		none	recipe exists; not built yet
-rust-v0.84.0	2026-01-15	d67aa9eaa0c895b62926b6cf9e83f9535fd94d28	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-d5f340f2	not built		none	recipe exists; not built yet
-rust-v0.81.0	2026-01-14	7e7f828e2ce5d31a61d577bcabb517cca342f8ad	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-d5f340f2	not built		none	recipe exists; not built yet
-rust-v0.80.0	2026-01-09	f0679a6ab2563135e01cc922698cb54921a1719f	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-d5f340f2	not built		none	recipe exists; not built yet
-rust-v0.79.0	2026-01-07	28c32c6940d0872a433ff2a79a0f679efa5ceba7	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-d5f340f2	not built		none	recipe exists; not built yet
-rust-v0.78.0	2026-01-06	59c8b434777ad53aac3d7737bd82e49c9912d9e3	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-d5f340f2	not built		none	recipe exists; not built yet
-rust-v0.77.0	2025-12-21	112f40e91c12af0f7146d7e03f20283516a8af0b	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-97762f20	not built		none	recipe exists; not built yet
-rust-v0.76.0	2025-12-19	7cf6c960df1be4d1c87097888f095259e34cb4cc	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-97762f20	not built		none	recipe exists; not built yet
-rust-v0.75.0	2025-12-18	64bce090e5a5002952dcffb425196552854bb619	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-97762f20	not built		none	recipe exists; not built yet
-rust-v0.74.0	2025-12-18	5b9d9a60d74c8ee2cb34d60fb14b71990e8318ea	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-97762f20	not built		none	recipe exists; not built yet
-rust-v0.73.0	2025-12-15	1d20f6af48e49d4003b0322d7c3a6c7ee9509b04	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-97762f20	not built		none	recipe exists; not built yet
-rust-v0.72.0	2025-12-13	ebc84664a393f9f6a66e419ecedc769b199cdb03	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-97762f20	not built		none	recipe exists; not built yet
-rust-v0.71.0	2025-12-11	565488c15b8969694ec52cda3d6fcc99655a972f	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-97762f20	not built		none	recipe exists; not built yet
-rust-v0.69.0	2025-12-10	978860fe4d57ea111e88eb3a51c01e5e6ead21b7	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-97762f20	not built		none	recipe exists; not built yet
-rust-v0.66.0	2025-12-09	e51fbd14f9346fa47c088950c0ab0826f5a991a2	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-97762f20	not built		none	recipe exists; not built yet
-rust-v0.65.0	2025-12-04	0cb995b34f5ba32a5b20c5893a930a5ad9469063	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-97762f20	not built		none	recipe exists; not built yet
-rust-v0.64.0	2025-12-02	a891a84dc6be9242e26502ea38afc96374ef5cfd	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-97762f20	not built		none	recipe exists; not built yet
-rust-v0.63.0	2025-11-21	80d6a3868ef1414e0fb1c2e28a369f2ef4fa4dcc	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	not built		none	recipe exists; not built yet
-rust-v0.61.0	2025-11-20	c324bd4ab6a785e7bfbb3c50ea74f99d216b207a	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	not built		none	recipe exists; not built yet
-rust-v0.60.1	2025-11-19	994ca5c30a6b766aa760592f57d8ae72725e8437	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	not built		none	recipe exists; not built yet
-rust-v0.59.0	2025-11-19	e51dae128299501460d36441258562457395d45e	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	not built		none	recipe exists; not built yet
-rust-v0.58.0	2025-11-13	9192b41122d78942d86e72498764a666532289c4	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	not built		none	recipe exists; not built yet
-rust-v0.57.0	2025-11-09	7fbae94b619b8be706566bec072eb2784972cbaf	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	not built		none	recipe exists; not built yet
-rust-v0.56.0	2025-11-07	cdb32ac545d50f3f1c6ee51a71ac1dc12dc7d21b	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	not built		none	recipe exists; not built yet
-rust-v0.55.0	2025-11-04	2e2063cab1cae3d57ffd439c3c232b766de60c1f	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	not built		none	recipe exists; not built yet
-rust-v0.54.0	2025-11-04	2b816973c9de54bf0fff79f6382c2195d5f4226b	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	not built		none	recipe exists; not built yet
-rust-v0.53.0	2025-10-31	ca80bc4902b7ca49112907152e8ed0879eaa0b78	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	not built		none	recipe exists; not built yet
-rust-v0.52.0	2025-10-30	e771b1fa77e8fd558dac4b2cdc05d0c2fe54aca8	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	not built		none	recipe exists; not built yet
-rust-v0.50.0	2025-10-25	b4123b7b1db22a3c0a8b133a23c7b30a477d7b65	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	not built		none	recipe exists; not built yet
-rust-v0.49.0	2025-10-24	63f1267d867f00f18bde079f915c4545f4c0fe9e	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	not built		none	recipe exists; not built yet
-rust-v0.48.0	2025-10-23	3c1609f94a681e26bc3b88b866b41344f4f5784b	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	not built		none	recipe exists; not built yet
-rust-v0.47.0	2025-10-17	c71297b9a9b3f7995445eff8d768837814ac06f8	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	not built		none	recipe exists; not built yet
-rust-v0.46.0	2025-10-09	b650f912c50ce4ce0a23b877aa8b1174878c30e2	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	built	c244e2dc11d7673bfb4c83e1dc275085358bf793983cca5cee3d93b4fa2e9b75	static	
-rust-v0.45.0	2025-10-06	a7c7869c23f88f6c468281e6f438ba4a91b81f26	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	built	80f72cfd7a28e959cedc8cac5db9b4a2d0c95fb6d7a0ce359fe10bcaf8ed0304	static	
-rust-v0.44.0	2025-10-03	488ec061bf4d36916b8f477c700ea4fde4162a7a	slf-05-32d387289a9b	1.90.0	canary_required	older-slf05-41804ba9	built	bc6f2542f3e3174689436f8f0fd0af050ee0735bd28fb5efb9afaf2e5fc7b0c9	static	
-rust-v0.42.0	2025-09-26	7355ea95d7df53445359570103120b92ef9a084d	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	built	6fe62175a8c93da2613e1607d3c4f65ed0f00c9c9246e563fed5a09bb16c8517	static	
-rust-v0.41.0	2025-09-24	90cb84351669f700729be37d6c1cb546c678a871	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-67273da6	built	c84a2c8ceb29d35bf13aa41ec8aa429b10797fba82d25bf86af0c9659e3c4583	static	
-rust-v0.40.0	2025-09-23	5268705a69713752adcbd8416ef9e84a683f7aa3	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	0ac6c2288d0ca99941f5d0e67327637cc8b31cd46e209a83deaf58e24831c962	static	
-rust-v0.39.0	2025-09-18	077623f2e1a9e3d7ad64354383296368bf082f4c	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	5cb6e815f9d51efe6e46ca57da2365eb87e77c45e7bd5eb41e455cb288494492	static	
-rust-v0.38.0	2025-09-17	17d2d8d71d98afb4980fce1f87db3638cf984d9f	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	2164a07d0a825b02b2f03ddd7b240f934c8349074c00934bc015a92fdc0d1366	static	
-rust-v0.37.0	2025-09-17	d6f33bca970b2758335f79a5d4ad47e5de528a9d	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	fb9c9d117421ed8cad83f183c58c7686c5fc593dbc212b6c6e01177f7f1624cb	static	
-rust-v0.36.0	2025-09-15	23e9c42809566b323f026f5235cf90b9171c2169	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	bf32068e968e1a1799d97e1c8beaae74af85fd7f6af297fbe918fc2ee745fd0d	static	
-rust-v0.35.0	2025-09-15	8d7865dac15c1cd218fefc3f7e0f386fb2845c6a	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	5b3f3893c1f39dd9ad52d33b00b319e5023482d08ce38a74e92d2db6999450b7	static	
-rust-v0.34.0	2025-09-10	0d2ceb199fbea0c9f8d43ad8ef300dfacb955a40	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	8f8a8abbe40155c39adc1037cca403ba50c9c8dbeb06abba528576f0b61fb2fb	static	
-rust-v0.33.0	2025-09-10	fbea465ba891f62f2bc751fc5c737bf5893ba8d5	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	f4c4b709b2599821c3d0fdf0c9530569810ab9d535e22a108d11f55d29537582	static	
-rust-v0.32.0	2025-09-10	1471b25cc44a73b4eaf9a6fb1d0f706974d809a4	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	6bd6f50a86b194423b2863f7f7de459ef0198da4fac5096758ecddb16a2d0d7b	static	
-rust-v0.31.0	2025-09-08	cf127102de208feeea000b4dff2e87e40615bd73	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	05eadd0a73c62828f0aa2b2aeb80fb9585059f72c5e24f0eca74270fed538ae4	static	
-rust-v0.30.0	2025-09-05	35ebeaec27cf1aafd5e373d421691e6b60cf3a19	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	aa4595b015a9551f99de87c4809b6d7cdaabbd5b23d099eaceb57964c2548a60	static	
-rust-v0.29.0	2025-09-03	f88af324ebc1f1f65f2257e3b382a651e12f0e10	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	c3509ee1ef5a7e544c5f1f1ab9181eab72b5306c1f5702643debb4357c7eb8d6	static	
-rust-v0.28.0	2025-09-02	d8856d77ec29444f529c7a640c1cb1c02c5de971	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	84add908e1fe6ca651b724b356360eee7476fb533a375ed73e221c24919fea7d	static	
-rust-v0.27.0	2025-08-29	3711e6b42834cae8384eac09e6248aa63bdd6ca2	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	c72b338971447cf4298bfa2b0fda3a43b448f94c84fbe899bfa829276af0ccae	static	
-rust-v0.26.0	2025-08-29	f3ad33cd25e9e51129fd960626a2fdab8a2c775c	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	769a4a745b6e01e8e6a4a8727bc6173773ff9aeb33089817d4d0dda4d0cd580f	static	
-rust-v0.25.0	2025-08-27	241d1bb216e14c0e1477c02df0ea06371a743df1	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	b73942ad3c73f72f9fd5f944d60da1bb3268b75a0eae10def6d2251312f9a22f	static	
-rust-v0.24.0	2025-08-26	f4242e92bd7771e5a862fbdf42de29319bfea5e6	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-67273da6	built	7fe4bcf13265150801f81d55f6b80155d8bf7164665bb27f050e9e48d8f85c58	static	
-rust-v0.23.0	2025-08-20	29a40864dce65369f9aa144d2751586feb245a13	slf-03-c8304e900672	1.89.0	canary_required	older-slf03-faea81b3	built	4f70738827b80e2da325319146bcc87cd69b54d152e33253c69b4e85dfdb3332	static	
-rust-v0.22.0	2025-08-15	fa3bdf23cd2a39e562456e88d47614e75109bfcc	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-faea81b3	built	f744aea18cf48922b368eb4a43906889f67ebc2b1edd2ff9bf99d97ce715ac7c	static	
-rust-v0.21.0	2025-08-12	ece634208f394fd4be608ca405845e09ed52b7c4	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-b5be525e	built	ca499b11c597392164bd2e87692a7a7b9d249f82d992a7d8a152ec209cd10483	static	
-rust-v0.20.0	2025-08-09	45aed5edd139c38132de044596fdd55e47236657	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-b5be525e	built	0a08eb99652213c592972831c7038408951454d6a6d8b25dd738bc87583d8447	static	
-rust-v0.19.0	2025-08-08	1dc2abd9266b51bef917fa31b223ece720793aab	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-b5be525e	built	f8811aef158616ef6c53f6f999022f8fffcccf6ad17534020a78fa4cfa77431b	static	
-rust-v0.16.0	2025-08-07	9ffad621a207624abb4d7c94c0195c4ea12efc87	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-b5be525e	built	f6f1fdbccd6d6d43ea8e825639871e47f6bdacd299353582eda10cfd2ddea3ab	static	
-rust-v0.15.0	2025-08-07	8f49a269657bee0d8e42f11128abcf71d2d09e68	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-b5be525e	built	948075c796b3c4eff35ccbfa0cdc3b1c6ff7baab1d8163a95f5d20419f0b2bdb	static	
-rust-v0.14.0	2025-08-06	fd92ea1e96b0695c88302331d7830f84453a6f74	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-b5be525e	built	103b32c87f5c5f396016721f76f9e3ea9fc9fbba56b579b2327d3dba00a3ae17	static	
-rust-v0.13.0	2025-08-05	615e37c3c34deb9812785fc45e4b277fdc132000	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-b5be525e	built	35763b5b2301c4cc8c1014b9c7ecc69633bf319c9db9567de886cf24d90c5a75	static	
-rust-v0.12.0	2025-08-05	1d7924dcfb3b018f658df5982b951f006139f4ea	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-b5be525e	built	2bb8dc71abb3eb9f3452b7f94e82cafce0e286084eb66f7da27196eb9b62ff4b	static	
+rust-v0.148.0	2026-08-18	3ba0f711642a888aec92a611a3f3b2211157ff89	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-dfc6bb9a	not built		none	recipe exists; not built yet
+rust-v0.147.0	2026-08-07	be6e8eac029b183056b7e4402879f15d2c85f61b	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-aba6a70e	not built		none	recipe exists; not built yet
+rust-v0.146.1	2026-08-05	79b4f03d35962b005b007a015113b38930711665	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-9f4bd0ec	not built		none	recipe exists; not built yet
+rust-v0.146.0	2026-07-29	e363b08c9175ac1cbe5893615dd2cb9ddf95043b	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-9f4bd0ec	not built		none	recipe exists; not built yet
+rust-v0.145.0	2026-07-21	25af12f7e61572b0bc18ddb1008be543b91519b0	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-e7af9320	not built		none	recipe exists; not built yet
+rust-v0.144.6	2026-07-18	5d1fbf26c43abc65a203928b2e31561cb039e06d	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-1ff9f59e	not built		none	recipe exists; not built yet
+rust-v0.144.5	2026-07-16	87db9bc18ba5bc82c1cb4e4381b44f693ee35623	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-1ff9f59e	not built		none	recipe exists; not built yet
+rust-v0.144.4	2026-07-14	8c68d4c87dc54d38861f5114e920c3de2efa5876	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-1ff9f59e	not built		none	recipe exists; not built yet
+rust-v0.144.3	2026-07-13	78ad6e6bfd1d3b6a209acd3ef82172a96b25179c	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-1ff9f59e	not built		none	recipe exists; not built yet
+rust-v0.144.2	2026-07-13	a6645b6b8a656360fa16fb7e1c6721d0697d3d6a	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-1ff9f59e	not built		none	recipe exists; not built yet
+rust-v0.144.1	2026-07-09	44918ea10c0f99151c6710411b4322c2f5c96bea	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-1ff9f59e	not built		none	recipe exists; not built yet
+rust-v0.144.0	2026-07-09	767822446c7a594caa19609ca435281a9ec67e0d	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-1ff9f59e	not built		none	recipe exists; not built yet
+rust-v0.143.0	2026-07-08	c4d748f586a84a3ed5b6aceb82e9a1db4abb1cda	slf-13-f6ed1e135af2	1.95.0	canary_required	older-slf13-d47bed7b	not built		none	recipe exists; not built yet
+rust-v0.142.5	2026-07-01	26de83050b20f7e0ee211b9739e52ae00ce8032a	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-1a3eeb02	not built		none	recipe exists; not built yet
+rust-v0.142.4	2026-06-29	d0fd96663e19a6cd5d6f315e3420c4d154562013	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-1a3eeb02	not built		none	recipe exists; not built yet
+rust-v0.142.3	2026-06-26	e2b60462a7321517895dd94920661599303a7539	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-1a3eeb02	not built		none	recipe exists; not built yet
+rust-v0.142.2	2026-06-25	390b0d254d658148751d0cca50ca41832c7894a1	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-1a3eeb02	not built		none	recipe exists; not built yet
+rust-v0.142.1	2026-06-25	95da8fd25193fd58d1c5984eee20d1ef7bd50e77	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-1a3eeb02	not built		none	recipe exists; not built yet
+rust-v0.142.0	2026-06-22	3a76f3ac68c8949d1cac6ea769b6ec7b8953a415	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-1a3eeb02	not built		none	recipe exists; not built yet
+rust-v0.141.0	2026-06-18	3fb81667d30d9d24297216ea61fbfcc4351b2aa9	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-1a3eeb02	not built		none	recipe exists; not built yet
+rust-v0.140.0	2026-06-15	6506579001c322927a3e4bd440563267a7ac6c1f	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-1a3eeb02	not built		none	recipe exists; not built yet
+rust-v0.139.0	2026-06-09	a7dff904308535e965aee87680c1fc5ef1d19eec	slf-12-10729c42bf04	1.95.0	canary_required	older-slf12-dd0f5e92	not built		none	recipe exists; not built yet
+rust-v0.138.0	2026-06-08	c18e9f478bc940ef1ef8e1c426364c0fe3d86b73	slf-11-ecc68557868e	1.95.0	canary_required	older-slf11-00558bc7	not built		none	recipe exists; not built yet
+rust-v0.137.0	2026-06-04	f221438b691b8f749d98f22077c93ebe01923fbe	slf-11-ecc68557868e	1.95.0	canary_required	older-slf11-00558bc7	not built		none	recipe exists; not built yet
+rust-v0.136.0	2026-06-01	7ca611348db9446711ed16ed81c84095e3721cee	slf-11-ecc68557868e	1.95.0	canary_required	older-slf11-00558bc7	not built		none	recipe exists; not built yet
+rust-v0.135.0	2026-05-28	4daceea869704f9f35e0a3949fc34711ef978a4e	slf-11-ecc68557868e	1.95.0	canary_required	older-slf11-00558bc7	not built		none	recipe exists; not built yet
+rust-v0.134.0	2026-05-26	a75c443fdb64db48c3cf4bdb247c7ee52c0144c9	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-00558bc7	not built		none	recipe exists; not built yet
+rust-v0.133.0	2026-05-21	9474e5cfc4494b0ba319352aa86ce436c59e65c8	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-00558bc7	not built		none	recipe exists; not built yet
+rust-v0.132.0	2026-05-20	13595c36e218fcbd13df118eeadf00d4eb0e6d31	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-c84510e5	not built		none	recipe exists; not built yet
+rust-v0.131.0	2026-05-18	05eb8678451435cbc8d79c6d8254276289f2bdf1	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-c84510e5	not built		none	recipe exists; not built yet
+rust-v0.130.0	2026-05-08	58573da43ab697e8b79f152c53df4b42230395a8	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-c84510e5	not built		none	recipe exists; not built yet
+rust-v0.129.0	2026-05-07	2808a4deb181e5ca2b1293a1a5980938cb746861	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-c84510e5	not built		none	recipe exists; not built yet
+rust-v0.128.0	2026-04-30	e4310be51f617f5e60382038fa9cbf53a2429ca4	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-c84510e5	not built		none	recipe exists; not built yet
+rust-v0.125.0	2026-04-24	637f7dd6d737f3961e6bf32fbb3861c4953269c5	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-c84510e5	not built		none	recipe exists; not built yet
+rust-v0.124.0	2026-04-23	e9fb49366c93a1478ec71cc41ecee415a197d036	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-c84510e5	not built		none	recipe exists; not built yet
+rust-v0.123.0	2026-04-23	0785b66228dff87f891e291cb5686631865b6922	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-c84510e5	not built		none	recipe exists; not built yet
+rust-v0.122.0	2026-04-20	230dcadee609fa99d6162fe1107457030e5270a7	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-c84510e5	not built		none	recipe exists; not built yet
+rust-v0.121.0	2026-04-15	d65ed92a5e440972626965d0af9a6345179783bc	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-c84510e5	not built		none	recipe exists; not built yet
+rust-v0.120.0	2026-04-11	65319eb1400cbd2890c43d572263dabd25f18ba9	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-c84510e5	not built		none	recipe exists; not built yet
+rust-v0.119.0	2026-04-10	4a3466efbf84cfb7469eca94bbf6307166c9f48e	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-c84510e5	not built		none	recipe exists; not built yet
+rust-v0.118.0	2026-03-31	b630ce9a4e754d35a1f33e4366ba638d18626142	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-ab35cde7	not built		none	recipe exists; not built yet
+rust-v0.117.0	2026-03-26	4c70bff480af37b1bf1a9b352b8341060fe55755	slf-11-ecc68557868e	1.93.0	canary_required	older-slf11-ab35cde7	not built		none	recipe exists; not built yet
+rust-v0.116.0	2026-03-19	38771c9082535aa16b4c4d0395d3532f32f656ff	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-22302621	not built		none	recipe exists; not built yet
+rust-v0.115.0	2026-03-16	f028679abb30051cec2434e624cd99975986b41b	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-22302621	not built		none	recipe exists; not built yet
+rust-v0.114.0	2026-03-11	b9904c0ae4ecb773549efd6ea3fb05229402fdb9	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-22302621	not built		none	recipe exists; not built yet
+rust-v0.113.0	2026-03-10	81c4928825d1e468447a17d6bc74b9abb48743f4	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-22302621	not built		none	recipe exists; not built yet
+rust-v0.112.0	2026-03-08	0ec16b2d9dd7d92f5661b132afdf4df3abb3d443	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-22302621	not built		none	recipe exists; not built yet
+rust-v0.111.0	2026-03-05	8c75cd9afcd405d134530e53c78e5e0e4e5312a3	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-22302621	not built		none	recipe exists; not built yet
+rust-v0.110.0	2026-03-05	77aabe4218ab7ddaf4b6d471887bda043a4c16e6	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-22302621	not built		none	recipe exists; not built yet
+rust-v0.107.0	2026-03-02	19f8797c0f62abecb347e817aac36d18c5fc554e	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-22302621	not built		none	recipe exists; not built yet
+rust-v0.106.0	2026-02-26	ffd726a656403b69b75130025587d5e0a0d6b7d1	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-22302621	not built		none	recipe exists; not built yet
+rust-v0.105.0	2026-02-25	a7eda6a29b3ee25549f385197ff109508dc49a90	slf-10-05592d942f22	1.93.0	canary_required	older-slf10-7b8bcb35	not built		none	recipe exists; not built yet
+rust-v0.104.0	2026-02-18	74d1f7b2b3af383bd3605344f3c842b194fd1d70	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-9ed6de27	not built		none	recipe exists; not built yet
+rust-v0.103.0	2026-02-17	ff3d19f9022b154b9ab415f6ad128cd622608b1a	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-9ed6de27	not built		none	recipe exists; not built yet
+rust-v0.102.0	2026-02-17	f59c7c1ab912c9bc5826e5ae60e49ff1b9b255ff	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-9ed6de27	not built		none	recipe exists; not built yet
+rust-v0.101.0	2026-02-12	cf5f1868bc3df74739fc8e06e5c2e93728c5d8f9	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-9ed6de27	not built		none	recipe exists; not built yet
+rust-v0.100.0	2026-02-12	8272f9a71ee7364d8de992418103628f8a17eb6f	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-9ed6de27	not built		none	recipe exists; not built yet
+rust-v0.99.0	2026-02-11	ec9f76ce4f854c7d4f3c78c9b1bacbe128df286e	slf-09-242ad012a8dc	1.93.0	canary_required	older-slf09-9ed6de27	not built		none	recipe exists; not built yet
+rust-v0.98.0	2026-02-05	82464689ce0ba8a3b2065e73a8aa0cfdf2ad0625	slf-08-9d68770147bc	1.93.0	canary_required	older-slf08-a8039eca	not built		none	recipe exists; not built yet
+rust-v0.97.0	2026-02-05	4b415c72c9cb62dded0bb8eb5d4fcf9ddc90a8e3	slf-08-9d68770147bc	1.93.0	canary_required	older-slf08-a8039eca	not built		none	recipe exists; not built yet
+rust-v0.96.0	2026-02-04	2572f96fafb3156f79523bfbe2bc84f13e382167	slf-08-9d68770147bc	1.93.0	canary_required	older-slf08-a8039eca	not built		none	recipe exists; not built yet
+rust-v0.95.0	2026-02-04	12dbb76c812afaff8daf1f3a5acf1d5ef4a75cb1	slf-08-9d68770147bc	1.93.0	canary_required	older-slf08-a8039eca	not built		none	recipe exists; not built yet
+rust-v0.94.0	2026-02-02	dce99bc2595e58acc4d88a324f3ccab05cf5cd7d	slf-07-33faabf3ba60	1.93.0	canary_required	older-slf07-21594aa7	not built		none	recipe exists; not built yet
+rust-v0.93.0	2026-01-31	d86cf538f5e7d210ebb7a3493718aaaff40146da	slf-07-33faabf3ba60	1.93.0	canary_required	older-slf07-21594aa7	not built		none	recipe exists; not built yet
+rust-v0.92.0	2026-01-27	a09055074e082d70e8b92795b0cec1e969a6aaf9	slf-07-33faabf3ba60	1.92.0	canary_required	older-slf07-21594aa7	not built		none	recipe exists; not built yet
+rust-v0.91.0	2026-01-25	3684bc646e0f1123e76a90f03cfb1111358f1aa1	slf-07-33faabf3ba60	1.92.0	canary_required	older-slf07-21594aa7	not built		none	recipe exists; not built yet
+rust-v0.90.0	2026-01-25	b4e230f8de8f71d08f48c469443ed61a9f365af3	slf-07-33faabf3ba60	1.92.0	canary_required	older-slf07-21594aa7	not built		none	recipe exists; not built yet
+rust-v0.89.0	2026-01-22	605d43719efa7f62160904d2dcecc46a64bcd32e	slf-07-33faabf3ba60	1.92.0	canary_required	older-slf07-21594aa7	not built		none	recipe exists; not built yet
+rust-v0.88.0	2026-01-21	149625a4f983e1b3c8530abef1c863689d98a1cc	slf-07-33faabf3ba60	1.92.0	canary_required	older-slf07-21594aa7	not built		none	recipe exists; not built yet
+rust-v0.87.0	2026-01-16	8e8c884b7534d08b8cabccd26f37a8302b4bc4fd	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-2562b9b5	not built		none	recipe exists; not built yet
+rust-v0.86.0	2026-01-16	18057fdc30b10168ab18e8c1bb86c7a0a7772191	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-2562b9b5	not built		none	recipe exists; not built yet
+rust-v0.85.0	2026-01-15	4607330eff53e3ae39126afef76882042e14a03c	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-2562b9b5	not built		none	recipe exists; not built yet
+rust-v0.84.0	2026-01-15	d67aa9eaa0c895b62926b6cf9e83f9535fd94d28	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-2562b9b5	not built		none	recipe exists; not built yet
+rust-v0.81.0	2026-01-14	7e7f828e2ce5d31a61d577bcabb517cca342f8ad	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-2562b9b5	not built		none	recipe exists; not built yet
+rust-v0.80.0	2026-01-09	f0679a6ab2563135e01cc922698cb54921a1719f	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-2562b9b5	not built		none	recipe exists; not built yet
+rust-v0.79.0	2026-01-07	28c32c6940d0872a433ff2a79a0f679efa5ceba7	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-2562b9b5	not built		none	recipe exists; not built yet
+rust-v0.78.0	2026-01-06	59c8b434777ad53aac3d7737bd82e49c9912d9e3	slf-06-d826f44bf08c	1.90.0	canary_required	older-slf06-2562b9b5	not built		none	recipe exists; not built yet
+rust-v0.77.0	2025-12-21	112f40e91c12af0f7146d7e03f20283516a8af0b	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-55369cb6	not built		none	recipe exists; not built yet
+rust-v0.76.0	2025-12-19	7cf6c960df1be4d1c87097888f095259e34cb4cc	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-55369cb6	not built		none	recipe exists; not built yet
+rust-v0.75.0	2025-12-18	64bce090e5a5002952dcffb425196552854bb619	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-55369cb6	not built		none	recipe exists; not built yet
+rust-v0.74.0	2025-12-18	5b9d9a60d74c8ee2cb34d60fb14b71990e8318ea	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-55369cb6	not built		none	recipe exists; not built yet
+rust-v0.73.0	2025-12-15	1d20f6af48e49d4003b0322d7c3a6c7ee9509b04	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-55369cb6	not built		none	recipe exists; not built yet
+rust-v0.72.0	2025-12-13	ebc84664a393f9f6a66e419ecedc769b199cdb03	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-55369cb6	not built		none	recipe exists; not built yet
+rust-v0.71.0	2025-12-11	565488c15b8969694ec52cda3d6fcc99655a972f	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-55369cb6	not built		none	recipe exists; not built yet
+rust-v0.69.0	2025-12-10	978860fe4d57ea111e88eb3a51c01e5e6ead21b7	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-55369cb6	not built		none	recipe exists; not built yet
+rust-v0.66.0	2025-12-09	e51fbd14f9346fa47c088950c0ab0826f5a991a2	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-55369cb6	not built		none	recipe exists; not built yet
+rust-v0.65.0	2025-12-04	0cb995b34f5ba32a5b20c5893a930a5ad9469063	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-55369cb6	not built		none	recipe exists; not built yet
+rust-v0.64.0	2025-12-02	a891a84dc6be9242e26502ea38afc96374ef5cfd	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-55369cb6	not built		none	recipe exists; not built yet
+rust-v0.63.0	2025-11-21	80d6a3868ef1414e0fb1c2e28a369f2ef4fa4dcc	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.61.0	2025-11-20	c324bd4ab6a785e7bfbb3c50ea74f99d216b207a	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.60.1	2025-11-19	994ca5c30a6b766aa760592f57d8ae72725e8437	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.59.0	2025-11-19	e51dae128299501460d36441258562457395d45e	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.58.0	2025-11-13	9192b41122d78942d86e72498764a666532289c4	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.57.0	2025-11-09	7fbae94b619b8be706566bec072eb2784972cbaf	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.56.0	2025-11-07	cdb32ac545d50f3f1c6ee51a71ac1dc12dc7d21b	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.55.0	2025-11-04	2e2063cab1cae3d57ffd439c3c232b766de60c1f	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.54.0	2025-11-04	2b816973c9de54bf0fff79f6382c2195d5f4226b	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.53.0	2025-10-31	ca80bc4902b7ca49112907152e8ed0879eaa0b78	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.52.0	2025-10-30	e771b1fa77e8fd558dac4b2cdc05d0c2fe54aca8	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.50.0	2025-10-25	b4123b7b1db22a3c0a8b133a23c7b30a477d7b65	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.49.0	2025-10-24	63f1267d867f00f18bde079f915c4545f4c0fe9e	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.48.0	2025-10-23	3c1609f94a681e26bc3b88b866b41344f4f5784b	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.47.0	2025-10-17	c71297b9a9b3f7995445eff8d768837814ac06f8	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.46.0	2025-10-09	b650f912c50ce4ce0a23b877aa8b1174878c30e2	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.45.0	2025-10-06	a7c7869c23f88f6c468281e6f438ba4a91b81f26	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.44.0	2025-10-03	488ec061bf4d36916b8f477c700ea4fde4162a7a	slf-05-32d387289a9b	1.90.0	canary_required	older-slf05-e594e196	not built		none	recipe exists; not built yet
+rust-v0.42.0	2025-09-26	7355ea95d7df53445359570103120b92ef9a084d	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-50268d21	not built		none	recipe exists; not built yet
+rust-v0.41.0	2025-09-24	90cb84351669f700729be37d6c1cb546c678a871	slf-04-5ac511930f1e	1.90.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.40.0	2025-09-23	5268705a69713752adcbd8416ef9e84a683f7aa3	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.39.0	2025-09-18	077623f2e1a9e3d7ad64354383296368bf082f4c	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.38.0	2025-09-17	17d2d8d71d98afb4980fce1f87db3638cf984d9f	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.37.0	2025-09-17	d6f33bca970b2758335f79a5d4ad47e5de528a9d	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.36.0	2025-09-15	23e9c42809566b323f026f5235cf90b9171c2169	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.35.0	2025-09-15	8d7865dac15c1cd218fefc3f7e0f386fb2845c6a	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.34.0	2025-09-10	0d2ceb199fbea0c9f8d43ad8ef300dfacb955a40	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.33.0	2025-09-10	fbea465ba891f62f2bc751fc5c737bf5893ba8d5	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.32.0	2025-09-10	1471b25cc44a73b4eaf9a6fb1d0f706974d809a4	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.31.0	2025-09-08	cf127102de208feeea000b4dff2e87e40615bd73	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.30.0	2025-09-05	35ebeaec27cf1aafd5e373d421691e6b60cf3a19	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.29.0	2025-09-03	f88af324ebc1f1f65f2257e3b382a651e12f0e10	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.28.0	2025-09-02	d8856d77ec29444f529c7a640c1cb1c02c5de971	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.27.0	2025-08-29	3711e6b42834cae8384eac09e6248aa63bdd6ca2	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.26.0	2025-08-29	f3ad33cd25e9e51129fd960626a2fdab8a2c775c	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.25.0	2025-08-27	241d1bb216e14c0e1477c02df0ea06371a743df1	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.24.0	2025-08-26	f4242e92bd7771e5a862fbdf42de29319bfea5e6	slf-04-5ac511930f1e	1.89.0	canary_required	older-slf04-dc8f8f06	not built		none	recipe exists; not built yet
+rust-v0.23.0	2025-08-20	29a40864dce65369f9aa144d2751586feb245a13	slf-03-c8304e900672	1.89.0	canary_required	older-slf03-bc0b4390	not built		none	recipe exists; not built yet
+rust-v0.22.0	2025-08-15	fa3bdf23cd2a39e562456e88d47614e75109bfcc	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-bc0b4390	not built		none	recipe exists; not built yet
+rust-v0.21.0	2025-08-12	ece634208f394fd4be608ca405845e09ed52b7c4	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-e728727d	not built		none	recipe exists; not built yet
+rust-v0.20.0	2025-08-09	45aed5edd139c38132de044596fdd55e47236657	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-e728727d	not built		none	recipe exists; not built yet
+rust-v0.19.0	2025-08-08	1dc2abd9266b51bef917fa31b223ece720793aab	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-e728727d	not built		none	recipe exists; not built yet
+rust-v0.16.0	2025-08-07	9ffad621a207624abb4d7c94c0195c4ea12efc87	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-e728727d	not built		none	recipe exists; not built yet
+rust-v0.15.0	2025-08-07	8f49a269657bee0d8e42f11128abcf71d2d09e68	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-e728727d	not built		none	recipe exists; not built yet
+rust-v0.14.0	2025-08-06	fd92ea1e96b0695c88302331d7830f84453a6f74	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-e728727d	not built		none	recipe exists; not built yet
+rust-v0.13.0	2025-08-05	615e37c3c34deb9812785fc45e4b277fdc132000	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-e728727d	not built		none	recipe exists; not built yet
+rust-v0.12.0	2025-08-05	1d7924dcfb3b018f658df5982b951f006139f4ea	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-e728727d	not built		none	recipe exists; not built yet
 rust-v0.11.0	2025-08-02	c3e5de0e13a6013a5e4af25e853282065c74f2c1	slf-02-52eca26f8470	1.88.0	canary_required	family-02-2350987e	built	660dcc106e52177a377161ae6853a0d03588dc4beee851e1a1d5158a9f223552	static	unsupported-rusty-v8-sandbox-i686-apple-darwin
-rust-v0.10.0	2025-07-24	e45084061e36e512d7c81043e0c3efac4752916a	slf-02-52eca26f8470	1.88.0	canary_required	older-slf02-0e64dafd	built	148440aae24fe5f6a048e465eacd5a6f629160975035045e6c4eeb01010da650	static	
-rust-v0.9.0	2025-07-23	12994d3a43532fc48ab924035f85cc12cff85fa3	slf-02-52eca26f8470	1.88.0	canary_required	older-slf02-0e64dafd	built	e6495b68b626c9973425eff789991fc3dbd5ee8578291199b4005d20a5d970ab	static	
-rust-v0.8.0	2025-07-19	671f91d3ea7f7fc77dd05e4a7f02eface3834346	slf-02-52eca26f8470	1.88.0	canary_required	older-slf02-0e64dafd	built	dd99040bd1b6e49665860ccd09ecf448cfc13e195013edf1e473554a6c805be7	static	
-rust-v0.7.0	2025-07-14	f9478bdfbe60970f126760251410de33980cb607	slf-02-52eca26f8470		canary_required	older-slf02-0e64dafd	built	c1322a191411b34132380cc1d27b10397ed3df56bb65e7452bbaeb66582e3e8f	static	
-rust-v0.6.0	2025-07-12	29c409c49ecc709b3803d4fa1260f88eb29d37ac	slf-02-52eca26f8470		canary_required	older-slf02-0e64dafd	built	e905238b00fd0c71c1d36f91d5eb65da410de06500b7a10b409ed36986085fc4	static	
-rust-v0.5.0	2025-07-10	6ff62ba8cecec3456e64e1780d59337eb12fcbcf	slf-02-52eca26f8470		canary_required	older-slf02-0e64dafd	built	4703755011b16f82df80b947020cc599aef12e2a2cadd8ef4d5a0223c9a4c57a	static	
-rust-v0.4.0	2025-07-09	345e8bece0aaa9570242d676b6588646a217c892	slf-01-ab6914c92c1f		canary_required	older-slf01-dbfd9e1d	built	2b55dc058098ae6ef6fc505d9393db4d3618ad8525883a0b760bb5c015b528d7	static	
-rust-v0.3.0	2025-07-08	de04ab108de52f630ed78e5709fc166d0cb09752	slf-01-ab6914c92c1f		canary_required	older-slf01-dbfd9e1d	built	0ad37a2e80c5673149df40c7c4634239da835284c35667fc203a25fa8a70c50c	static	
-rust-v0.2.0	2025-06-30	b3bffa594d67dce8fd916dc74b8daea7a2c6f9f3	slf-01-ab6914c92c1f		canary_required	older-slf01-dbfd9e1d	built	8265716d56ef3bd22a8b1ce2230ff6522546f3c44731fea1263c5f5967207be0	static	
+rust-v0.10.0	2025-07-24	e45084061e36e512d7c81043e0c3efac4752916a	slf-02-52eca26f8470	1.88.0	canary_required	older-slf02-2d64feb9	not built		none	recipe exists; not built yet
+rust-v0.9.0	2025-07-23	12994d3a43532fc48ab924035f85cc12cff85fa3	slf-02-52eca26f8470	1.88.0	canary_required	older-slf02-2d64feb9	not built		none	recipe exists; not built yet
+rust-v0.8.0	2025-07-19	671f91d3ea7f7fc77dd05e4a7f02eface3834346	slf-02-52eca26f8470	1.88.0	canary_required	older-slf02-2d64feb9	not built		none	recipe exists; not built yet
+rust-v0.7.0	2025-07-14	f9478bdfbe60970f126760251410de33980cb607	slf-02-52eca26f8470		canary_required	older-slf02-2d64feb9	not built		none	recipe exists; not built yet
+rust-v0.6.0	2025-07-12	29c409c49ecc709b3803d4fa1260f88eb29d37ac	slf-02-52eca26f8470		canary_required	older-slf02-2d64feb9	not built		none	recipe exists; not built yet
+rust-v0.5.0	2025-07-10	6ff62ba8cecec3456e64e1780d59337eb12fcbcf	slf-02-52eca26f8470		canary_required	older-slf02-2d64feb9	not built		none	recipe exists; not built yet
+rust-v0.4.0	2025-07-09	345e8bece0aaa9570242d676b6588646a217c892	slf-01-ab6914c92c1f		canary_required	older-slf01-b77f0cea	not built		none	recipe exists; not built yet
+rust-v0.3.0	2025-07-08	de04ab108de52f630ed78e5709fc166d0cb09752	slf-01-ab6914c92c1f		canary_required	older-slf01-b77f0cea	not built		none	recipe exists; not built yet
+rust-v0.2.0	2025-06-30	b3bffa594d67dce8fd916dc74b8daea7a2c6f9f3	slf-01-ab6914c92c1f		canary_required	older-slf01-b77f0cea	not built		none	recipe exists; not built yet

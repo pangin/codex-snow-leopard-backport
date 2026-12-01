@@ -1,1 +1,2 @@
 ref	binary_sha256	note
+rust-v0.172.0	803c6ef265e1caf94ebfa8712d573a2911f221b73392114e80faaa59e6554533	version; help; terminal UI (sign-in menu, device-code screen); completion; sign-in checks: status, API key, browser callback wait, device authorisation polling; API request answered over HTTPS and WebSocket; on the Mac, 2026-12-01

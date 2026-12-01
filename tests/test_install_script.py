@@ -57,6 +57,31 @@ class InstallOnSnowLeopard(unittest.TestCase):
             "codex-cli 0.2.0",
         )
 
+    def test_a_second_build_of_the_installed_release_goes_beside_the_first(self) -> None:
+        first, first_digest = self.binary("first", "0.2.0")
+        self.assertEqual(self.install(first, "0.2.0", first_digest).returncode, 0)
+        # The same version, another file: the release was built again.
+        rebuilt = self.home / "rebuilt"
+        rebuilt.write_text("#!/bin/sh\n# built again\necho 'codex-cli 0.2.0'\n", encoding="utf-8")
+        rebuilt.chmod(0o755)
+        rebuilt_digest = hashlib.sha256(rebuilt.read_bytes()).hexdigest()
+        second = self.install(rebuilt, "0.2.0", rebuilt_digest)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        beside = self.root / f"v0.2.0-{rebuilt_digest[:12]}" / "codex"
+        self.assertEqual(os.readlink(self.link), str(beside))
+        self.assertIn(f"previous_target={self.root}/v0.2.0/codex", second.stdout)
+        self.assertIn(f"installed_sha256={rebuilt_digest}", second.stdout)
+        # The first build is untouched and can be linked again.
+        self.assertEqual(hashlib.sha256((self.root / "v0.2.0/codex").read_bytes()).hexdigest(),
+                         first_digest)
+        # Installing either of them again changes nothing but the link.
+        again = self.install(rebuilt, "0.2.0", rebuilt_digest)
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertEqual(os.readlink(self.link), str(beside))
+        back = self.install(first, "0.2.0", first_digest)
+        self.assertEqual(back.returncode, 0, back.stderr)
+        self.assertEqual(os.readlink(self.link), f"{self.root}/v0.2.0/codex")
+
     def test_rejects_a_wrong_hash_or_version_without_touching_the_default(self) -> None:
         old, old_digest = self.binary("old", "0.1.0")
         self.assertEqual(self.install(old, "0.1.0", old_digest).returncode, 0)

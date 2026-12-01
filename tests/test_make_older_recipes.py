@@ -63,10 +63,15 @@ def selection(ref: str, mio: str, tokio: str, serial2: str, webbrowser: str) -> 
     aws_lc_sys = "0.37.0" if ref == "rust-v0.116.0" else "none"
     # Both have the voice input that needs the patched coreaudio-sys.
     coreaudio_sys = "0.2.17" if ref in ("rust-v0.116.0", "rust-v0.117.0") else "none"
+    # Both also compile Rustls into reqwest and lock the os_info that asks
+    # Foundation; the releases before 0.42 in this fixture do neither.
+    recent = ref in ("rust-v0.116.0", "rust-v0.117.0")
     return (f"mio={mio};tokio={tokio};serial2={serial2 or 'none'};"
             f"webbrowser={webbrowser or 'none'};aws-lc-sys={aws_lc_sys};"
             f"coreaudio-sys={coreaudio_sys};mach2={'0.4.3' if coreaudio_sys != 'none' else 'none'};"
-            f"cpal={'0.15.3' if coreaudio_sys != 'none' else 'none'};v8={v8};"
+            f"cpal={'0.15.3' if coreaudio_sys != 'none' else 'none'};"
+            f"reqwest={'0.12.28' if recent else 'none'};os_info={'3.14.0' if recent else 'none'};"
+            f"v8={v8};"
             f"realtime-webrtc={'cfg-rule' if ref == 'rust-v0.117.0' else 'none'};source=none")
 
 
@@ -218,6 +223,9 @@ class MakeOlderRecipes(unittest.TestCase):
                 self.assertEqual(bool(set(files) & pinned), replaced, (recipe["canary_ref"], crate))
             self.assertEqual("scripts/stub-v8-for-code-mode.py" in scripts,
                              any(package.startswith("v8@") for package in recipe["patched_packages"]))
+            # The rule that makes reqwest start with Rustls, where it is applied.
+            self.assertEqual("scripts/reqwest-rustls-by-default.py" in scripts,
+                             any(package.startswith("reqwest@") for package in recipe["patched_packages"]))
             # A rule's script is pinned by the recipes whose releases it is applied to.
             self.assertEqual("scripts/exclude-x86-from-macos-cfg.py" in scripts,
                              manifest["patch_selection"]["realtime-webrtc"] == "cfg-rule")
@@ -228,15 +236,15 @@ class MakeOlderRecipes(unittest.TestCase):
         self.assertEqual(
             with_aws_lc["patched_packages"],
             ["aws-lc-sys@0.37.0", "coreaudio-sys@0.2.17", "cpal@0.15.3", "mach2@0.4.3", "mio@1.1.1",
-             "ring@0.17.14", "security-framework@2.11.1", "serial2@0.2.33", "tokio@1.49.0",
-             "webbrowser@1.0.6"],
+             "os_info@3.14.0", "reqwest@0.12.28", "ring@0.17.14", "security-framework@2.11.1",
+             "serial2@0.2.33", "tokio@1.49.0", "webbrowser@1.0.6"],
         )
         # The stand-in for V8 is one more crate the recipe replaces.
         self.assertEqual(
             with_v8["patched_packages"],
-            ["coreaudio-sys@0.2.17", "cpal@0.15.3", "mach2@0.4.3", "mio@1.1.1", "ring@0.17.14",
-             "security-framework@2.11.1", "serial2@0.2.33", "tokio@1.49.0", "v8@146.4.0",
-             "webbrowser@1.0.6"],
+            ["coreaudio-sys@0.2.17", "cpal@0.15.3", "mach2@0.4.3", "mio@1.1.1", "os_info@3.14.0",
+             "reqwest@0.12.28", "ring@0.17.14", "security-framework@2.11.1", "serial2@0.2.33",
+             "tokio@1.49.0", "v8@146.4.0", "webbrowser@1.0.6"],
         )
         self.assertEqual(
             newest["patched_packages"],
