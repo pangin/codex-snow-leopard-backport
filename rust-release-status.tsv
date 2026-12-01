@@ -183,6 +183,6 @@ rust-v0.8.0	2025-07-19	671f91d3ea7f7fc77dd05e4a7f02eface3834346	slf-02-52eca26f8
 rust-v0.7.0	2025-07-14	f9478bdfbe60970f126760251410de33980cb607	slf-02-52eca26f8470		canary_required	older-slf02-0e64dafd	not built		none	recipe exists; not built yet
 rust-v0.6.0	2025-07-12	29c409c49ecc709b3803d4fa1260f88eb29d37ac	slf-02-52eca26f8470		canary_required	older-slf02-0e64dafd	not built		none	recipe exists; not built yet
 rust-v0.5.0	2025-07-10	6ff62ba8cecec3456e64e1780d59337eb12fcbcf	slf-02-52eca26f8470		canary_required	older-slf02-0e64dafd	not built		none	recipe exists; not built yet
-rust-v0.4.0	2025-07-09	345e8bece0aaa9570242d676b6588646a217c892	slf-01-ab6914c92c1f		canary_required	older-slf01-dbfd9e1d	built	e699bd2303e91afa8eda626a1f59ac8a5ff5a125982bb9215e60a40bdf7ecb3b	physical	version, help and completion checks on the Mac, 2026-09
-rust-v0.3.0	2025-07-08	de04ab108de52f630ed78e5709fc166d0cb09752	slf-01-ab6914c92c1f		canary_required	older-slf01-dbfd9e1d	not built		none	recipe exists; not built yet
-rust-v0.2.0	2025-06-30	b3bffa594d67dce8fd916dc74b8daea7a2c6f9f3	slf-01-ab6914c92c1f		canary_required	older-slf01-dbfd9e1d	not built		none	recipe exists; not built yet
+rust-v0.4.0	2025-07-09	345e8bece0aaa9570242d676b6588646a217c892	slf-01-ab6914c92c1f		canary_required	older-slf01-dbfd9e1d	built	2b55dc058098ae6ef6fc505d9393db4d3618ad8525883a0b760bb5c015b528d7	static	an earlier build e699bd2303e9 is complete on the Mac (version, help and completion checks on the Mac, 2026-09)
+rust-v0.3.0	2025-07-08	de04ab108de52f630ed78e5709fc166d0cb09752	slf-01-ab6914c92c1f		canary_required	older-slf01-dbfd9e1d	built	0ad37a2e80c5673149df40c7c4634239da835284c35667fc203a25fa8a70c50c	static	
+rust-v0.2.0	2025-06-30	b3bffa594d67dce8fd916dc74b8daea7a2c6f9f3	slf-01-ab6914c92c1f		canary_required	older-slf01-dbfd9e1d	built	8265716d56ef3bd22a8b1ce2230ff6522546f3c44731fea1263c5f5967207be0	static	

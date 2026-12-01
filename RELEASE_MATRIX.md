@@ -66,7 +66,7 @@ canary, `rust-v0.11.0` is ready), and the table reads:
 | Releases | State |
 | ---: | --- |
 | 42 | 0.149.0 to 0.172.0, latest track. The eight newest, `rust-v0.172.0` down to `rust-v0.167.1`, are built and statically verified; the batch is building the others, newest first. `rust-v0.155.1` also has the earlier binary that is installed on the Mac |
-| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 24 recipes. All stage against their own commits and one release of every layout type-checks (below). The track kept changing until then, so the few builds made earlier (`rust-v0.2.0`, `rust-v0.3.0`) belong to earlier versions of their recipes and are history; each was built twice, in different directories, with identical results (`1c0a7df3...54c0f` and `1d353804...0a14bc`). `rust-v0.4.0` is complete on the Mac with the earlier binary |
+| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 24 recipes. All stage against their own commits and one release of every layout type-checks (below). The track kept changing until then, so the few builds made earlier (`rust-v0.2.0`, `rust-v0.3.0`) belong to earlier versions of their recipes and are history; each was built twice, in different directories, with identical results (`1c0a7df3...54c0f` and `1d353804...0a14bc`). The final recipes give other digests for the same releases, because the archive of compatibility entry points gained one object and its digest is part of the final crate's metadata. The batch for this track started on 2026-12-01 with the final recipes, oldest release first; `rust-release-status.tsv` has what it has built. `rust-v0.4.0` is complete on the Mac with the earlier binary |
 | 1 | `rust-v0.11.0`: rebuilt and statically verified through its reviewed recipe; the earlier binary is complete on the Mac |
 
 What the older track has been checked with, each for i686-apple-darwin with
@@ -81,7 +81,7 @@ every crate of the CLI without generating code or linking:
 | `rust-v0.105.0` | first voice input; `serial2` 0.2.34, `webbrowser` 1.1 | type-checks |
 | `rust-v0.116.0` | `aws-lc-sys` 0.37, voice input | type-checks |
 | `rust-v0.117.0` | first V8 layout | type-checks |
-| `rust-v0.130.0` | V8, voice input and WebRTC together | type-checks |
+| `rust-v0.119.0`, `rust-v0.130.0`, `rust-v0.139.0` | V8, voice input and WebRTC together: first, middle and last release that links WebRTC | type-check |
 | `rust-v0.142.5` | last V8 layout before the proxy source | type-checks |
 | `rust-v0.143.0`, `0.144.0`, `0.145.0` | proxy factory builds the clients (two auth layouts) | type-check |
 | `rust-v0.146.1` | V8 stand-in, proxy source, client builder without a Rustls switch | type-checks; builds (252,596,040 bytes, SHA-256 `f2e4c2d799c297ffd4732452e35709f33f5179f9a09667e77b9ad6f73947b4b6`); static verification passes. A trial build outside the batch, made before the last change to the staging script |
