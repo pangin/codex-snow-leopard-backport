@@ -3,17 +3,24 @@
 
 ``run-device-checks.sh`` leaves a directory with what each check returned and
 with the digests the Mac computed for its own copies of the logs. This reads
-that directory and the ledger row of the build that was checked, writes the
-build and the device evidence into the release-state database stage by stage,
-and exports the receipt. ``import-physical-canary-gates.py`` turns the receipt
-of a recipe's canary into that recipe's gate; the monitor's physical-receipt
+that directory and the record of the build that was checked, writes the build
+and the device evidence into the release-state database stage by stage, and
+exports the receipt. ``import-physical-canary-gates.py`` turns the receipt of
+a recipe's canary into that recipe's gate; the monitor's physical-receipt
 import takes the same file.
 
-Nothing is recorded unless everything agrees: the ledger row is a build made
-with the recipe the registry names today, the archived binary has the
-ledger's digest, the Mac checked a file with that same digest, the machine is
-the 32-bit Mac OS X 10.6.8 one whose host key was verified, and every check
-passed.
+The record of the build is the ledger row of a batch (``--ledger``) or the
+build receipt of a release-monitor run (``--build-receipt``). The monitor
+completes a release only with a receipt for the binary its own run built and
+for the inventory it holds, so for that the database must have imported the
+monitor's current ``inventory.tsv``.
+
+Nothing is recorded unless everything agrees: the build was made with the
+recipe the registry names today, the archived binary has the recorded digest,
+the Mac checked a file with that same digest, the machine is the 32-bit
+Mac OS X 10.6.8 one whose host key was verified, and every check passed. A
+database that already holds a completed run of another build of the release
+is left as it is.
 """
 
 from __future__ import annotations
@@ -62,6 +69,7 @@ def load(path: Path, name: str) -> Any:
 
 
 STATE = load(SCRIPT_DIR.parent / "release-state.py", "physical_canary_release_state")
+MONITOR = load(SCRIPT_DIR / "release_monitor_state.py", "physical_canary_monitor_state")
 ROUTER = load(SCRIPT_DIR / "route-release-recipes.py", "physical_canary_recipe_router")
 
 
@@ -119,6 +127,26 @@ def built_row(ledger: Path, ref: str) -> dict[str, str]:
     return built[-1]
 
 
+def receipt_row(path: Path, ref: str) -> dict[str, str]:
+    """The build a release-monitor run recorded, in the shape of a ledger row."""
+    try:
+        receipt = MONITOR.validate_build_receipt(json.loads(read_text(path)), path.name)
+    except (json.JSONDecodeError, MONITOR.MonitorStateError) as exc:
+        raise RecordError(f"not a build receipt of the release monitor: {exc}") from exc
+    if receipt["ref"] != ref:
+        raise RecordError(f"the build receipt is of {receipt['ref']}, not of {ref}")
+    return {
+        "ref": ref,
+        "result": "built",
+        "commit": receipt["commit"],
+        "recipe_id": receipt["recipe"]["id"],
+        "recipe_digest": receipt["recipe"]["digest"],
+        "binary_sha256": receipt["binary"]["sha256"],
+        "binary_bytes": str(receipt["binary"]["size"]),
+        "workflow_run": f"{receipt['run']['id']}/{receipt['run']['attempt']}",
+    }
+
+
 def read_device(directory: Path) -> dict[str, Any]:
     identity: dict[str, str] = {}
     for line in read_text(directory / "device.txt").splitlines():
@@ -163,7 +191,7 @@ def require_device(device: dict[str, Any], binary_sha256: str) -> dict[str, Any]
         )
     if identity["candidate_sha256"] != binary_sha256:
         raise RecordError(
-            "the Mac checked another file than the build in the ledger: "
+            "the Mac checked another file than the recorded build: "
             f"{identity['candidate_sha256']} != {binary_sha256}"
         )
     results = device["results"]
@@ -253,11 +281,16 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
         raise RecordError(f"not a final release: {args.ref}")
     version = match.group(1)
     repo_root = args.repo_root.resolve(strict=True)
-    row = built_row(args.ledger, args.ref)
+    if args.build_receipt is not None:
+        row = receipt_row(args.build_receipt, args.ref)
+        record_name = "build receipt"
+    else:
+        row = built_row(args.ledger, args.ref)
+        record_name = "ledger"
     recipe = recipe_for(args.ref, args.recipes, repo_root, row["recipe_id"])
     if row["recipe_digest"] != recipe["recipe_digest"]:
         raise RecordError(
-            f"the build in the ledger was made with another version of {row['recipe_id']}"
+            f"the build in the {record_name} was made with another version of {row['recipe_id']}"
         )
     for path, what in ((args.artifact, "binary"), (args.build_log, "build log")):
         if not path.is_file():
@@ -265,8 +298,11 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
     binary_sha256 = sha256(args.artifact)
     if binary_sha256 != row["binary_sha256"]:
         raise RecordError(
-            f"{args.artifact} is not the build in the ledger: {binary_sha256} != {row['binary_sha256']}"
+            f"{args.artifact} is not the build in the {record_name}: "
+            f"{binary_sha256} != {row['binary_sha256']}"
         )
+    if args.artifact.stat().st_size != int(row["binary_bytes"]):
+        raise RecordError(f"{args.artifact} does not have the size in the {record_name}")
     build_log = read_text(args.build_log)
     if "verify-snow-leopard-binary: PASS" not in build_log:
         raise RecordError("the build log does not show a passed static verification")
@@ -339,7 +375,8 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
          "details": {"build_status": {"success": True, "target": "i686-apple-darwin",
                                       "profile": "release", "locked": True},
                      "build_script": recipe["build_script"],
-                     "ledger_artifact_dir": row.get("artifact_dir", ""),
+                     **({"workflow_run": row["workflow_run"]} if "workflow_run" in row
+                        else {"ledger_artifact_dir": row.get("artifact_dir", "")}),
                      "binary_bytes": int(row["binary_bytes"])}},
         {"stage": "static_verified", "message": "binary passes the i386 Snow Leopard verifier",
          "logs": local_log,
@@ -385,9 +422,23 @@ def record(state: Any, ref: str, planned: dict[str, Any]) -> dict[str, Any]:
     if not configured["changed"]:
         try:
             state.validate_completion(ref)
-            return {"recorded": False, "inputs": configured}
         except STATE.ReleaseStateError:
             pass  # an unfinished chain: record it again from its first stage
+        else:
+            recorded = state.export_physical_receipt(
+                ref,
+                recipe_id=planned["recipe"]["recipe_id"],
+                recipe_digest=planned["recipe"]["recipe_digest"],
+            )["binary"]["sha256"]
+            if recorded != planned["binary_sha256"]:
+                # Two builds of one release are two files. The run on record
+                # is evidence for the other one and stays as it is.
+                raise RecordError(
+                    f"this database already holds a completed run of another build of {ref} "
+                    f"({recorded}); this build is {planned['binary_sha256']}. "
+                    "Record it in a database of its own (--db)"
+                )
+            return {"recorded": False, "inputs": configured}
     attempts = {}
     for stage in planned["stages"]:
         token = state.transition_token(ref, stage["stage"])
@@ -422,7 +473,10 @@ def write_json(path: Path, value: Any) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ref", required=True, help="the release that was checked, rust-vX.Y.Z")
-    parser.add_argument("--ledger", required=True, type=Path, help="backport-batch.py ledger")
+    built = parser.add_mutually_exclusive_group(required=True)
+    built.add_argument("--ledger", type=Path, help="backport-batch.py ledger with the build")
+    built.add_argument("--build-receipt", type=Path,
+                       help="build receipt of the release-monitor run that made the build")
     parser.add_argument("--artifact", required=True, type=Path, help="the archived binary")
     parser.add_argument("--build-log", required=True, type=Path, help="log of that build")
     parser.add_argument("--device-logs", required=True, type=Path,

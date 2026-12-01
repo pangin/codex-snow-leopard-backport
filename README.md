@@ -139,15 +139,39 @@ The early releases are small: 0.3.0 builds in seven minutes in a 3 GiB container
 3. **Backport** (self-hosted builder): `scripts/automation/run-backport-release.sh` re-checks the recipe's digests, fetches the exact tag, stages, builds, verifies and archives. The result is a build receipt; the release is `awaiting_physical` until a receipt from the Mac is imported.
 4. **Finalize**: reconcile receipts and store the state for the next run.
 
-`scripts/automation/start-runner.sh OWNER/REPO` starts the builder as a container that sees only the build volume. Repository variables: `CODEX_SL_RUNNER_LABEL`, `CODEX_SL_UPSTREAM_REPO`, `CODEX_SL_WORK_ROOT`, `CODEX_SL_TARGET_ROOT`, and `CODEX_SL_AUTOBUILD=true` to let scheduled runs build.
+`scripts/automation/start-runner.sh OWNER/REPO` starts the builder as a container that sees only the build volume. Repository variables: `CODEX_SL_RUNNER_LABEL`, `CODEX_SL_UPSTREAM_REPO`, `CODEX_SL_WORK_ROOT`, `CODEX_SL_TARGET_ROOT`, `CODEX_SL_AUTOBUILD=true` to let scheduled runs build, and `CODEX_SL_BUILD_SLOT_LOCK`.
 
-The deployed workflow was exercised on 2026-11-30 with three real runs:
+**Large builds take turns.** A release of the latest track needs most of the builder's memory, and the builder shares its machine with the batches that build the old releases again. `run-backport-release.sh`, which the workflow and the batches both go through, waits for the lock file named in `CODEX_SL_BUILD_SLOT_LOCK` before it stages and compiles. So the builder and the batch for the large releases each have the whole allowance and never use it at once: a release that appears while a batch runs waits for at most the one build in progress. The lock is tied to the build's processes; a build that fails or is killed frees it.
+
+**Completing a release** is the one step that needs the owner, because it needs the Mac. For the binary a run built (its artifact `codex-snow-leopard-...`, with the build log, and its build receipt `codex-release-receipt-build-...`):
+
+```sh
+# 1. The receipt must name the inventory the monitor holds now.
+gh run download RUN --name codex-release-monitor-state --dir state
+python3 scripts/release-state.py import --db artifacts/release-state.sqlite3 state/inventory.tsv
+# 2. Run the checks on the Mac (next section), then record them against the build receipt.
+python3 scripts/automation/record-physical-canary.py --ref rust-vX.Y.Z \
+    --build-receipt receipt.json --artifact codex --build-log backport.log \
+    --device-logs LOG_DIR --receipt physical.json
+# 3. Hand the receipt to the monitor; nothing is built.
+gh workflow run codex-new-release.yml -f dry_run=false -f run_backport=false \
+    -f physical_receipt_base64="$(base64 -w0 physical.json)"
+```
+
+The monitor accepts the receipt only for the binary its own run built, from the recipe that run used, and for the inventory it holds: if upstream has tagged anything in between, the run fails and steps 1 to 3 are repeated. The database refuses to record a second build of a release over a completed run of another build; such a build is recorded in a database of its own (`--db`).
+
+The deployed workflow was exercised on 2026-11-30 and 2026-12-01 with these runs:
 
 | Run | What it did | Result |
 | --- | --- | --- |
 | `46443592915` | First run: inventory and classify 1,549 tags on a hosted runner | All recorded as the baseline; nothing queued. Detection took 2.5 minutes |
 | `46444877281` | Replay `rust-v0.11.0`, the one release whose recipe has a canary | Built on the self-hosted builder in 30 minutes; artifact SHA-256 `660dcc106e52177a377161ae6853a0d03588dc4beee851e1a1d5158a9f223552`, the same file a local batch build produced; state `awaiting_physical` |
 | `46451305146` | Dispatch `rust-v0.172.0`, whose recipe has no canary yet | Routed to its recipe, parked as `canary_required`, run succeeded without building |
+| `46609420044` | Scheduled run | Found seven new prerelease tags and recorded them without queueing them; routed the still pending `rust-v0.172.0`, still `canary_required`; nothing built |
+| `46625865015` | Dispatch `rust-v0.172.0` after its recipe's canary had run on the Mac | Routed `ready`; built on the self-hosted builder in 72 minutes with the patched Rust 1.99.1; 341,356,916 bytes, SHA-256 `fc24b23b25d726249096b303d66c83c96674ec67f43949d504363ba600ef6128`, the same digest in the build receipt, in the uploaded artifact and on the build volume; state `awaiting_physical` |
+| `46641034780` | Import the receipt of that binary's run on the Mac (probes, version, help, terminal UI, sign-in checks without the browser step, completion) | Receipt accepted against the build receipt and the inventory; `rust-v0.172.0` is `complete` in the stored state; nothing built |
+
+The builder's `rust-v0.172.0` is not the file the batch built and the Mac has installed (`5ed7bbb0...`): the two have the same size and the same load commands, and differ because the path of the target directory, which the builder and the batches each have their own, reaches the binary through generated sources. Each of the two files was run on the Mac. `rust-v0.11.0` came out identical from both.
 
 A scheduled run costs about three minutes of hosted-runner time, four times a day.
 

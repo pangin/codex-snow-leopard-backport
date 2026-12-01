@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "automation" / "record-physical-canary.py"
 IMPORTER = ROOT / "scripts" / "automation" / "import-physical-canary-gates.py"
 ROWS = ROOT / "scripts" / "automation" / "physical-rows.py"
+MONITOR = ROOT / "scripts" / "automation" / "release_monitor_state.py"
 STATE_SCRIPT = ROOT / "scripts" / "release-state.py"
 
 REF = "rust-v0.172.0"
@@ -166,14 +167,35 @@ class RecordPhysicalCanary(unittest.TestCase):
             )
         (self.device / "remote-logs.tsv").write_text("".join(lines), encoding="utf-8")
 
-    def run_tool(self, *extra: str) -> subprocess.CompletedProcess[str]:
+    def run_tool(self, *extra: str, build_receipt: Path | None = None) -> subprocess.CompletedProcess[str]:
+        built = ["--build-receipt", str(build_receipt)] if build_receipt else ["--ledger", str(self.ledger)]
         return subprocess.run(
-            [sys.executable, str(SCRIPT), "--ref", REF, "--ledger", str(self.ledger),
+            [sys.executable, str(SCRIPT), "--ref", REF, *built,
              "--artifact", str(self.binary), "--build-log", str(self.build_log),
              "--device-logs", str(self.device), "--receipt", str(self.receipt),
              "--db", str(self.db), "--repo-root", str(self.repo), *extra],
             capture_output=True, text=True, check=False,
         )
+
+    def run_monitor(self, *arguments: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(MONITOR), *arguments], capture_output=True, text=True, check=False,
+        )
+
+    def monitor_build_receipt(self, **changed: str) -> Path:
+        """What the release monitor's builder writes for the binary it built."""
+        values = {"ref": REF, "tag-object": TAG_OBJECT, "commit": COMMIT,
+                  "recipe-id": self.recipe_id, "recipe-digest": self.recipe_digest}
+        values.update(changed)
+        output = self.base / "monitor" / "build-receipts" / "build.json"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        arguments = [item for key, value in values.items() for item in (f"--{key}", value)]
+        result = self.run_monitor(
+            "build-receipt", *arguments, "--binary", str(self.binary),
+            "--run-id", "46625865015", "--run-attempt", "1", "--output", str(output),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return output
 
     def stages(self) -> dict[str, dict[str, object]]:
         with release_state.ReleaseState(self.db) as state:
@@ -228,6 +250,84 @@ class RecordPhysicalCanary(unittest.TestCase):
             receipt_paths=[self.receipt], output_path=self.gates,
         )
         self.assertEqual((replay["imported_gate_count"], replay["total_gate_count"]), (0, 1))
+
+    def test_a_run_of_the_monitors_own_build_completes_the_release_in_the_monitor(self) -> None:
+        build_receipt = self.monitor_build_receipt()
+        result = self.run_tool(build_receipt=build_receipt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(json.loads(result.stdout)["recorded"])
+        self.assertEqual(self.stages()["locked_build"]["details"]["workflow_run"], "46625865015/1")
+
+        # The monitor holds the same inventory and has seen nothing but the tag.
+        inventory = self.base / "inventory.tsv"
+        monitor = self.base / "monitor"
+        state = monitor / "state.json"
+        state.write_text(json.dumps({
+            "schema_version": 1,
+            "inventory_sha256": digest(inventory),
+            "releases": [{"ref": REF, "tag_object": TAG_OBJECT, "commit": COMMIT,
+                          "status": "pending"}],
+        }), encoding="utf-8")
+        built = monitor / "built.json"
+        first = self.run_monitor(
+            "finalize", "--state", str(state), "--inventory", str(inventory),
+            "--build-receipts", str(build_receipt.parent), "--output", str(built),
+        )
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(json.loads(first.stdout)["awaiting_physical_now"], [REF])
+
+        # The receipt of the device run is what completes it there.
+        final = monitor / "final.json"
+        second = self.run_monitor(
+            "finalize", "--state", str(built), "--inventory", str(inventory),
+            "--physical-receipts", str(self.receipt.parent), "--output", str(final),
+        )
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(json.loads(second.stdout)["completed_now"], [REF])
+        release = json.loads(final.read_text(encoding="utf-8"))["releases"][0]
+        self.assertEqual(release["status"], "complete")
+        self.assertEqual(release["completion"]["binary"]["sha256"], digest(self.binary))
+
+    def test_a_build_receipt_of_another_release_or_recipe_version_is_refused(self) -> None:
+        cases = {
+            "the build receipt is of rust-v0.171.0": {"ref": "rust-v0.171.0"},
+            "made with another version of": {"recipe-digest": "f" * 64},
+        }
+        for message, changed in cases.items():
+            with self.subTest(message=message):
+                result = self.run_tool(build_receipt=self.monitor_build_receipt(**changed))
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(message, result.stderr)
+                self.assertFalse(self.receipt.exists())
+        not_a_receipt = self.base / "monitor" / "other.json"
+        not_a_receipt.write_text("{}", encoding="utf-8")
+        result = self.run_tool(build_receipt=not_a_receipt)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("not a build receipt of the release monitor", result.stderr)
+
+    def test_a_second_build_of_a_release_is_not_recorded_over_a_completed_run(self) -> None:
+        first = self.run_tool()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        first_receipt = self.receipt.read_bytes()
+        first_binary = digest(self.binary)
+
+        # The same release built again, as a batch and the monitor's builder
+        # each do: another file in another place.
+        self.binary = self.base / "artifacts-of-the-builder" / "codex"
+        self.binary.parent.mkdir()
+        self.binary.write_bytes(b"the same release, built a second time")
+        self.write_ledger(self.recipe_digest, digest(self.binary))
+        self.write_device()
+        second = self.run_tool()
+        self.assertEqual(second.returncode, 1, second.stdout)
+        self.assertIn("already holds a completed run of another build", second.stderr)
+        self.assertIn(first_binary, second.stderr)
+        self.assertEqual(self.receipt.read_bytes(), first_receipt)
+        with release_state.ReleaseState(self.db) as state:
+            state.validate_completion(REF)
+            kept = state.export_physical_receipt(
+                REF, recipe_id=self.recipe_id, recipe_digest=self.recipe_digest)
+        self.assertEqual(kept["binary"]["sha256"], first_binary)
 
     def test_the_physical_table_says_what_the_recorded_run_consisted_of(self) -> None:
         self.assertEqual(self.run_tool().returncode, 0)
