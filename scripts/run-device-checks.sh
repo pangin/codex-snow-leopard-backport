@@ -200,8 +200,14 @@ run_check smoke "sh '$remote_dir/smoke-test-on-snow-leopard.sh' '$remote_binary'
 run_check tui "sh '$remote_dir/test-tui-on-snow-leopard.sh' '$remote_binary'"
 # Opens the default browser once on the Mac and contacts the sign-in service;
 # it never completes a sign-in.
-run_check login "sh '$remote_dir/test-login-on-snow-leopard.sh' '$remote_binary' '$version'"
-run_check completion "sh '$remote_dir/test-completion-on-snow-leopard.sh' '$remote_binary'"
+run_check login "CODEX_SL_LOGIN_BROWSER='${CODEX_SL_LOGIN_BROWSER:-run}' sh '$remote_dir/test-login-on-snow-leopard.sh' '$remote_binary' '$version'"
+# The earliest releases have no `completion`; the smoke check lists what there is.
+if grep -Eq '^subcommands=(.* )?completion( |$)' "$log_dir/smoke.log"; then
+    run_check completion "sh '$remote_dir/test-completion-on-snow-leopard.sh' '$remote_binary'"
+else
+    echo "N/A   completion (this release has no such subcommand)"
+    printf 'completion\tnot-in-this-release\n' >> "$log_dir/results.tsv"
+fi
 
 # The digest and size of every log as the Mac itself reports them.
 {

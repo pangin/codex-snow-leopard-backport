@@ -1,4 +1,16 @@
 #!/bin/sh
+# Sign-in checks for a candidate on the Mac, as far as they go without an
+# account: every step runs with a home of its own and none completes a
+# sign-in.
+#
+# What `login` offers changed over the releases: the earliest have only the
+# browser sign-in, `login status` and an API key option came next, then the
+# key read from standard input and device authorisation. Each step is run
+# where the release's own `login --help` offers it, and reported as
+# not-in-this-release where it does not.
+#
+# CODEX_SL_LOGIN_BROWSER=skip leaves out the one step that opens the default
+# browser on the Mac.
 set -eu
 
 if [ "$#" -ne 2 ]; then
@@ -125,88 +137,135 @@ if ! grep -Eq "(^|[[:space:]])$expected_version([[:space:]]|$)" "$version_out"; 
     fail_with_output "unexpected Codex version" "$version_out"
 fi
 
-status_home=$(make_home status)
-status_out="$suite_root/status.out"
-set +e
-run_isolated "$status_home" "$binary" login status >"$status_out" 2>&1
-status_rc=$?
-set -e
-assert_no_runtime_faults "$status_out"
-if [ "$status_rc" -ne 1 ] || ! grep -Fq 'Not logged in' "$status_out"; then
-    fail_with_output "clean login status did not report the expected unauthenticated state" "$status_out"
+help_home=$(make_home help)
+help_out="$suite_root/login-help.out"
+run_isolated "$help_home" "$binary" login --help >"$help_out" 2>&1 || true
+assert_no_runtime_faults "$help_out"
+has_status=no
+if grep -Eq '^ +status( |$)' "$help_out"; then
+    has_status=yes
+fi
+api_key_option=none
+if grep -Fq -- '--with-api-key' "$help_out"; then
+    api_key_option=stdin
+elif grep -Fq -- '--api-key' "$help_out"; then
+    api_key_option=argument
+fi
+has_device_auth=no
+if grep -Fq -- '--device-auth' "$help_out"; then
+    has_device_auth=yes
+fi
+
+login_status=not-in-this-release
+if [ "$has_status" = yes ]; then
+    status_home=$(make_home status)
+    status_out="$suite_root/status.out"
+    set +e
+    run_isolated "$status_home" "$binary" login status >"$status_out" 2>&1
+    status_rc=$?
+    set -e
+    assert_no_runtime_faults "$status_out"
+    if [ "$status_rc" -ne 1 ] || ! grep -Fq 'Not logged in' "$status_out"; then
+        fail_with_output "clean login status did not report the expected unauthenticated state" "$status_out"
+    fi
+    login_status=not-logged-in
 fi
 
 # Exercise credential persistence without touching the user's real profile or Keychain.
 # The value is deliberately invalid and exists only inside this private temporary directory.
-api_home=$(make_home api-key)
-api_out="$suite_root/api-key.out"
-dummy_key='sk-codex-snow-leopard-login-test-not-valid'
-if ! printf '%s\n' "$dummy_key" | run_isolated "$api_home" "$binary" login \
-    -c 'cli_auth_credentials_store="file"' --with-api-key >"$api_out" 2>&1; then
-    fail_with_output "isolated API-key login failed" "$api_out"
+api_key_login=not-in-this-release
+auth_mode=none
+if [ "$api_key_option" != none ]; then
+    api_home=$(make_home api-key)
+    api_out="$suite_root/api-key.out"
+    dummy_key='sk-codex-snow-leopard-login-test-not-valid'
+    if [ "$api_key_option" = stdin ]; then
+        if ! printf '%s\n' "$dummy_key" | run_isolated "$api_home" "$binary" login \
+            -c 'cli_auth_credentials_store="file"' --with-api-key >"$api_out" 2>&1; then
+            fail_with_output "isolated API-key login failed" "$api_out"
+        fi
+    else
+        # Releases before the key was read from standard input take it as an argument.
+        if ! run_isolated "$api_home" "$binary" login --api-key "$dummy_key" >"$api_out" 2>&1; then
+            fail_with_output "isolated API-key login failed" "$api_out"
+        fi
+    fi
+    assert_no_runtime_faults "$api_out"
+    if grep -Fq "$dummy_key" "$api_out"; then
+        fail_with_output "API key was echoed to login output" "$api_out"
+    fi
+    auth_file="$api_home/.codex/auth.json"
+    if [ ! -f "$auth_file" ]; then
+        fail_with_output "file credential store did not create auth.json" "$api_out"
+    fi
+    auth_mode=$(stat -f '%Lp' "$auth_file" 2>/dev/null || echo unknown)
+    case "$auth_mode" in
+        600|400) ;;
+        *) echo "unsafe auth.json permissions: $auth_mode" >&2; exit 1 ;;
+    esac
+    if [ "$has_status" = yes ]; then
+        api_status_out="$suite_root/api-status.out"
+        if ! run_isolated "$api_home" "$binary" login status >"$api_status_out" 2>&1; then
+            fail_with_output "stored API-key login was not readable by a fresh process" "$api_status_out"
+        fi
+        assert_no_runtime_faults "$api_status_out"
+    fi
+    api_key_login=stored
 fi
-assert_no_runtime_faults "$api_out"
-if grep -Fq "$dummy_key" "$api_out"; then
-    fail_with_output "API key was echoed to login output" "$api_out"
-fi
-auth_file="$api_home/.codex/auth.json"
-if [ ! -f "$auth_file" ]; then
-    fail_with_output "file credential store did not create auth.json" "$api_out"
-fi
-auth_mode=$(stat -f '%Lp' "$auth_file" 2>/dev/null || echo unknown)
-case "$auth_mode" in
-    600|400) ;;
-    *) echo "unsafe auth.json permissions: $auth_mode" >&2; exit 1 ;;
-esac
-api_status_out="$suite_root/api-status.out"
-if ! run_isolated "$api_home" "$binary" login status >"$api_status_out" 2>&1; then
-    fail_with_output "stored API-key login was not readable by a fresh process" "$api_status_out"
-fi
-assert_no_runtime_faults "$api_status_out"
 
 # Browser OAuth should remain alive waiting for localhost:1455/1457 instead of
 # crashing in an unavailable NSWorkspace selector. This opens the default browser once.
-browser_home=$(make_home browser)
-browser_out="$suite_root/browser.out"
-start_isolated "$browser_home" "$browser_out" "$binary" login
-i=0
-while [ "$i" -lt 10 ] && kill -0 "$active_pid" 2>/dev/null; do
-    sleep 1
-    i=$((i + 1))
-done
-if ! kill -0 "$active_pid" 2>/dev/null; then
-    wait "$active_pid" >/dev/null 2>&1 || true
-    active_pid=
+browser_oauth=skipped
+if [ "${CODEX_SL_LOGIN_BROWSER:-run}" != skip ]; then
+    browser_home=$(make_home browser)
+    browser_out="$suite_root/browser.out"
+    start_isolated "$browser_home" "$browser_out" "$binary" login
+    i=0
+    while [ "$i" -lt 10 ] && kill -0 "$active_pid" 2>/dev/null; do
+        sleep 1
+        i=$((i + 1))
+    done
+    if ! kill -0 "$active_pid" 2>/dev/null; then
+        wait "$active_pid" >/dev/null 2>&1 || true
+        active_pid=
+        assert_no_runtime_faults "$browser_out"
+        fail_with_output "browser login exited before it could receive the OAuth callback" "$browser_out"
+    fi
     assert_no_runtime_faults "$browser_out"
-    fail_with_output "browser login exited before it could receive the OAuth callback" "$browser_out"
+    stop_active
+    browser_oauth=callback_waiting
 fi
-assert_no_runtime_faults "$browser_out"
-stop_active
 
 # Device auth performs a real request to auth.openai.com. A healthy invocation
 # prints its instructions and remains in the polling loop until the user acts.
-device_home=$(make_home device)
-device_out="$suite_root/device.out"
-start_isolated "$device_home" "$device_out" "$binary" login --device-auth
-i=0
-while [ "$i" -lt 20 ] && kill -0 "$active_pid" 2>/dev/null; do
-    sleep 1
-    i=$((i + 1))
-done
-if ! kill -0 "$active_pid" 2>/dev/null; then
-    wait "$active_pid" >/dev/null 2>&1 || true
-    active_pid=
+device_auth=not-in-this-release
+if [ "$has_device_auth" = yes ]; then
+    device_home=$(make_home device)
+    device_out="$suite_root/device.out"
+    start_isolated "$device_home" "$device_out" "$binary" login --device-auth
+    i=0
+    while [ "$i" -lt 20 ] && kill -0 "$active_pid" 2>/dev/null; do
+        sleep 1
+        i=$((i + 1))
+    done
+    if ! kill -0 "$active_pid" 2>/dev/null; then
+        wait "$active_pid" >/dev/null 2>&1 || true
+        active_pid=
+        assert_no_runtime_faults "$device_out"
+        fail_with_output "device authorization did not reach its polling state" "$device_out"
+    fi
     assert_no_runtime_faults "$device_out"
-    fail_with_output "device authorization did not reach its polling state" "$device_out"
+    if ! grep -Eiq 'device code authorization|one-time code|Open this link' "$device_out"; then
+        fail_with_output "device authorization produced no user instructions" "$device_out"
+    fi
+    stop_active
+    device_auth=polling
 fi
-assert_no_runtime_faults "$device_out"
-if ! grep -Eiq 'device code authorization|one-time code|Open this link' "$device_out"; then
-    fail_with_output "device authorization produced no user instructions" "$device_out"
-fi
-stop_active
 
 echo "version=$expected_version"
+echo "login_status=$login_status"
+echo "api_key_login=$api_key_login"
 echo "api_key_file_mode=$auth_mode"
-echo "browser_oauth=callback_waiting"
-echo "device_auth=polling"
+echo "browser_oauth=$browser_oauth"
+echo "device_auth=$device_auth"
 echo "test-login-on-snow-leopard: PASS"

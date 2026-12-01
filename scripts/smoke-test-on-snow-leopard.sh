@@ -110,4 +110,9 @@ fi
 
 echo "$actual_version"
 echo "help_bytes=$(printf '%s' "$help_output" | wc -c | tr -d ' ')"
+# The subcommands this release has, for the checks that depend on one.
+echo "subcommands=$(printf '%s\n' "$help_output" | awk '
+    /^Commands:/ { inside = 1; next }
+    inside && /^[^ ]/ { inside = 0 }
+    inside && /^  [a-z]/ { printf "%s%s", separator, $1; separator = " " }')"
 echo "smoke-test-on-snow-leopard: PASS"

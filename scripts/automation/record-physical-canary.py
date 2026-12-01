@@ -37,6 +37,10 @@ REF_RE = re.compile(r"rust-v([0-9]+\.[0-9]+\.[0-9]+)\Z")
 SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
 # The checks a receipt is built from. Others that ran must have passed too.
 REQUIRED_CHECKS = ("smoke", "tui", "completion")
+# What the device run writes for a check the release has no subcommand for.
+NOT_IN_RELEASE = "not-in-this-release"
+# Only these may be absent from a release; the others exist in all of them.
+MAY_BE_ABSENT = ("completion",)
 VIRTUAL_HARDWARE = re.compile(r"vmware|virtualbox|parallels|qemu|kvm|xen|hyper-v", re.I)
 VERIFICATION_METHOD = (
     "owner's PuTTY session to the host whose key has the pinned fingerprint "
@@ -166,10 +170,15 @@ def require_device(device: dict[str, Any], binary_sha256: str) -> dict[str, Any]
     for check in REQUIRED_CHECKS:
         if check not in results:
             raise RecordError(f"the {check} check did not run")
-    failed = sorted(check for check, status in results.items() if status != "0")
+    failed = sorted(
+        check for check, status in results.items()
+        if status != "0" and not (status == NOT_IN_RELEASE and check in MAY_BE_ABSENT)
+    )
     if failed:
         raise RecordError("device checks failed: " + ", ".join(failed))
-    for check in results:
+    for check, status in results.items():
+        if status == NOT_IN_RELEASE:
+            continue
         log = device["logs"].get(check)
         if log is None or not SHA256_RE.fullmatch(log.get("sha256", "")) or not log.get("location"):
             raise RecordError(f"no digest from the device for the log of {check}")
@@ -180,7 +189,8 @@ def facts(device: dict[str, Any], version: str) -> dict[str, Any]:
     """What the local copies of the logs say the checks saw."""
     directory = device["directory"]
     smoke = read_text(directory / "smoke.log")
-    completion = read_text(directory / "completion.log")
+    has_completion = device["results"].get("completion") != NOT_IN_RELEASE
+    completion = read_text(directory / "completion.log") if has_completion else ""
     tui = read_text(directory / "tui.log")
     reported = re.search(r"^(codex-cli \S+)\s*$", smoke, re.M)
     help_bytes = re.search(r"^help_bytes=([0-9]+)\s*$", smoke, re.M)
@@ -189,14 +199,17 @@ def facts(device: dict[str, Any], version: str) -> dict[str, Any]:
         raise RecordError(f"the smoke log does not show version {version}")
     if help_bytes is None or int(help_bytes.group(1)) <= 0 or "smoke-test-on-snow-leopard: PASS" not in smoke:
         raise RecordError("the smoke log does not show a passed help check")
-    if completion_bytes is None or int(completion_bytes.group(1)) <= 0 or "functional-probe:PASS" not in completion:
+    if has_completion and (
+        completion_bytes is None or int(completion_bytes.group(1)) <= 0
+        or "functional-probe:PASS" not in completion
+    ):
         raise RecordError("the completion log does not show a passed functional probe")
     if "tui_first_screen=" not in tui or "test-tui-on-snow-leopard: PASS" not in tui:
         raise RecordError("the tui log does not show the terminal UI starting and leaving")
     result: dict[str, Any] = {
         "version_output": reported.group(1),
         "help_bytes": int(help_bytes.group(1)),
-        "completion_bytes": int(completion_bytes.group(1)),
+        "completion_bytes": int(completion_bytes.group(1)) if has_completion else None,
         "tui": dict(
             line.split("=", 1) for line in tui.splitlines()
             if line.startswith(("tui_first_screen=", "tui_start_seconds=", "tui_exit_seconds="))
@@ -208,7 +221,8 @@ def facts(device: dict[str, Any], version: str) -> dict[str, Any]:
             raise RecordError("the login log does not show a passed sign-in check")
         result["login"] = dict(
             line.split("=", 1) for line in login.splitlines()
-            if line.startswith(("api_key_file_mode=", "browser_oauth=", "device_auth="))
+            if line.startswith(("login_status=", "api_key_login=", "api_key_file_mode=",
+                                "browser_oauth=", "device_auth="))
         )
     result["other_checks"] = sorted(
         check for check in device["results"]
@@ -297,10 +311,16 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
     }
     local_log = [str(args.build_log)]
     functional = (
-        "terminal UI started in a pseudo-terminal, showed its sign-in screen and left on Ctrl-C; "
-        f"isolated bash completion generation ({seen['completion_bytes']} bytes, marker present), "
-        "process exited"
+        "terminal UI started in a pseudo-terminal, showed its first screen "
+        f"({seen['tui'].get('tui_first_screen', '?')}) and left when asked"
     )
+    if seen["completion_bytes"] is None:
+        functional += "; this release has no completion subcommand"
+    else:
+        functional += (
+            f"; isolated bash completion generation ({seen['completion_bytes']} bytes, "
+            "marker present), process exited"
+        )
     stages = [
         {"stage": "preflight", "message": "release routed to its committed recipe",
          "details": {"recipe_id": recipe["recipe_id"], "recipe_digest": recipe["recipe_digest"],
@@ -336,8 +356,9 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
                      "help_status": {"success": True, "exit_code": 0, "nonempty": True,
                                      "output": f"help_bytes={seen['help_bytes']}; smoke-test-on-snow-leopard: PASS"}}},
         {"stage": "functional", "message": "functional checks on the physical Snow Leopard Mac",
-         "logs": [remote_log(device, identity, check) for check in sorted(device["results"])
-                  if check != "smoke"],
+         "logs": [remote_log(device, identity, check)
+                  for check, status in sorted(device["results"].items())
+                  if check != "smoke" and status != NOT_IN_RELEASE],
          "artifact_evidence": remote_binary,
          "details": {"runtime_host": host,
                      "functional_status": {"success": True, "exit_code": 0, "probe": functional},
