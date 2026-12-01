@@ -67,14 +67,14 @@ registry names today. Builds made with an earlier version of a recipe stay in
 the ledger as history.
 
 Every final release routes to a recipe.
-<!-- gates:begin -->One recipe has a physical canary and routes its 2 releases as `ready`; the canary is `rust-v0.172.0`.<!-- gates:end -->
+<!-- gates:begin -->Two recipes have a physical canary and route their 3 releases as `ready`; the canaries are `rust-v0.44.0` and `rust-v0.172.0`.<!-- gates:end -->
 The counts in this section are written by `scripts/automation/status-sentences.py`
 from the tables. The table reads:
 
 | Releases | State |
 | ---: | --- |
-| 42 | 0.149.0 to 0.172.0, latest track. `rust-v0.172.0` is built with every client on Rustls, passed every device check and is installed on the Mac. <!-- latest-progress:begin -->Built with the current recipes: 1 of 42 (0.172.0), and run on the Mac.<!-- latest-progress:end --> Every recipe of the track changed on 2026-12-01 with the fixes for the three faults the first device run of 0.172.0 found, and again on 2026-12-02 with Rustls for every client and the `os_info` change; the builds made before are history. The batch builds the track again, newest first. `rust-v0.155.1` also has the earlier binary that was the Mac's default until 2026-12-01 |
-| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 25 recipes. All stage against their own commits and one release of every layout type-checks (below). <!-- older-progress:begin -->None is built yet.<!-- older-progress:end --> A release counts as run on the Mac when its binary passed the device checks that apply to it, the request to the API among them. From 0.42 the builds start their clients with Rustls and are made again from there; 0.2.0 to 0.41.0 have no TLS stack that reaches the service from 10.6 and are not built again until they have one (README, "Status") |
+| 42 | 0.149.0 to 0.172.0, latest track. `rust-v0.172.0` is built with every client on Rustls, passed every device check and is installed on the Mac. <!-- latest-progress:begin -->Built with the current recipes: 2 of 42 (0.171.0 to 0.172.0), all of them run on the Mac.<!-- latest-progress:end --> Every recipe of the track changed on 2026-12-01 with the fixes for the three faults the first device run of 0.172.0 found, and again on 2026-12-02 with Rustls for every client and the `os_info` change; the builds made before are history. The batch builds the track again, newest first. `rust-v0.155.1` also has the earlier binary that was the Mac's default until 2026-12-01 |
+| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 25 recipes. All stage against their own commits and one release of every layout type-checks (below). <!-- older-progress:begin -->Built: 2 of 144 (0.42.0 to 0.44.0), all of them run on the Mac.<!-- older-progress:end --> A release counts as run on the Mac when its binary passed the device checks that apply to it, the request to the API among them. From 0.42 the builds start their clients with Rustls and are made again from there; 0.2.0 to 0.41.0 have no TLS stack that reaches the service from 10.6 and are not built again until they have one (README, "Status") |
 | 1 | `rust-v0.11.0`: rebuilt and statically verified through its reviewed recipe. Like the older track it does not reach the service from the Mac |
 
 What the older track has been checked with, each for i686-apple-darwin with
