@@ -15,6 +15,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "automation" / "record-physical-canary.py"
 IMPORTER = ROOT / "scripts" / "automation" / "import-physical-canary-gates.py"
+ROWS = ROOT / "scripts" / "automation" / "physical-rows.py"
 STATE_SCRIPT = ROOT / "scripts" / "release-state.py"
 
 REF = "rust-v0.172.0"
@@ -147,9 +148,11 @@ class RecordPhysicalCanary(unittest.TestCase):
         logs = {
             "probe-compat-runtime-probe": "compat-runtime-probe: PASS\n",
             "smoke": "codex-cli 0.172.0\nhelp_bytes=6135\nsmoke-test-on-snow-leopard: PASS\n",
-            "tui": ("tui_first_screen=sign-in\ntui_start_seconds=2\ntui_exit_seconds=0\n"
+            "tui": ("tui_first_screen=sign-in\ntui_start_seconds=2\ntui_device_code=shown\n"
+                    "tui_exit_seconds=0\n"
                     "tui_output_bytes=45873\ntest-tui-on-snow-leopard: PASS\n"),
-            "login": ("version=0.172.0\napi_key_file_mode=600\nbrowser_oauth=callback_waiting\n"
+            "login": ("version=0.172.0\nlogin_status=not-logged-in\napi_key_login=stored\n"
+                      "api_key_file_mode=600\nbrowser_oauth=callback_waiting\n"
                       "device_auth=polling\ntest-login-on-snow-leopard: PASS\n"),
             "completion": ("completion_shell=bash\ncompletion_seconds=4\ncompletion_bytes=245321\n"
                            "completion_marker=present\nfunctional-probe:PASS\n"),
@@ -225,6 +228,33 @@ class RecordPhysicalCanary(unittest.TestCase):
             receipt_paths=[self.receipt], output_path=self.gates,
         )
         self.assertEqual((replay["imported_gate_count"], replay["total_gate_count"]), (0, 1))
+
+    def test_the_physical_table_says_what_the_recorded_run_consisted_of(self) -> None:
+        self.assertEqual(self.run_tool().returncode, 0)
+        table = self.base / "physical.tsv"
+        # A row written by hand for a release without a receipt is kept.
+        table.write_text("ref\tbinary_sha256\tnote\n"
+                         f"rust-v0.11.0\t{'9' * 64}\tchecked by hand in 2026-09\n"
+                         f"{REF}\t{'8' * 64}\tan earlier binary\n", encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, str(ROWS), "--receipts", str(self.receipt.parent),
+             "--db", str(self.db), "--table", str(table)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = table.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(rows[0], "ref\tbinary_sha256\tnote")
+        # Newest first; the receipt's digest replaces the earlier row of its release.
+        self.assertEqual(rows[1].split("\t")[:2], [REF, digest(self.binary)])
+        note = rows[1].split("\t")[2]
+        self.assertEqual(
+            note,
+            "version; help; terminal UI (sign-in menu, device-code screen); completion; "
+            "sign-in checks: status, API key, browser callback wait, device authorisation polling; "
+            "on the Mac, " + note[-10:],
+        )
+        self.assertRegex(note[-10:], r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+        self.assertEqual(rows[2], f"rust-v0.11.0\t{'9' * 64}\tchecked by hand in 2026-09")
 
     def test_check_verifies_the_records_and_writes_nothing(self) -> None:
         result = self.run_tool("--check")

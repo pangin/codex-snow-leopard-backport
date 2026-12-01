@@ -212,7 +212,8 @@ def facts(device: dict[str, Any], version: str) -> dict[str, Any]:
         "completion_bytes": int(completion_bytes.group(1)) if has_completion else None,
         "tui": dict(
             line.split("=", 1) for line in tui.splitlines()
-            if line.startswith(("tui_first_screen=", "tui_start_seconds=", "tui_exit_seconds="))
+            if line.startswith(("tui_first_screen=", "tui_start_seconds=", "tui_device_code=",
+                                "tui_exit_seconds="))
         ),
     }
     if "login" in device["results"]:
