@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+import os
+import shutil
+import tempfile
 import unittest
 
 
@@ -172,6 +175,65 @@ class LoginBackportTests(unittest.TestCase):
         self.assertIn("stop_active", cleanup_body)
         self.assertEqual(script.count('start_isolated "$browser_home"'), 1)
         self.assertEqual(script.count('start_isolated "$device_home"'), 1)
+
+
+STAND_IN = """#!/bin/sh
+# A stand-in for codex: version, the login help of a release that has only
+# `login status`, and that command as the test wants it to behave.
+case "$*" in
+    --version) echo "codex-cli 0.35.0" ;;
+    "login --help") printf 'Usage: codex login [COMMAND]\\n\\nCommands:\\n  status  Show login status\\n' ;;
+    "login status") echo "@MESSAGE@" >&2; exit @STATUS@ ;;
+    *) echo "unexpected: $*" >&2; exit 64 ;;
+esac
+"""
+
+
+@unittest.skipUnless(shutil.which("sh"), "needs a POSIX shell")
+class LoginStatusForms(unittest.TestCase):
+    """What a release without credentials says, as the check on the Mac reads it."""
+
+    def check(self, message: str, status: int) -> subprocess.CompletedProcess[str]:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        binary = Path(directory.name) / "codex"
+        binary.write_text(
+            STAND_IN.replace("@MESSAGE@", message).replace("@STATUS@", str(status)),
+            encoding="utf-8", newline="\n",
+        )
+        binary.chmod(0o755)
+        return subprocess.run(
+            ["sh", LOGIN_TEST.as_posix(), binary.as_posix(), "0.35.0"],
+            env=os.environ | {"CODEX_SL_LOGIN_BROWSER": "skip", "TMPDIR": Path(directory.name).as_posix()},
+            capture_output=True, text=True, check=False,
+        )
+
+    def test_not_logged_in_is_the_usual_form(self) -> None:
+        result = self.check("Not logged in", 1)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("login_status=not-logged-in\n", result.stdout)
+        self.assertIn("test-login-on-snow-leopard: PASS", result.stdout)
+
+    def test_the_missing_auth_file_reported_as_an_error_is_named_as_such(self) -> None:
+        # rust-v0.35.0 and a run of releases after it, in the official builds too.
+        result = self.check("Error checking login status: No such file or directory (os error 2)", 1)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("login_status=no-auth-file\n", result.stdout)
+        self.assertIn("test-login-on-snow-leopard: PASS", result.stdout)
+
+    def test_any_other_answer_fails_the_check(self) -> None:
+        cases = {
+            "another error": ("Error checking login status: Permission denied (os error 13)", 1),
+            "the error with success": ("Error checking login status: No such file or directory (os error 2)", 0),
+            "logged in without credentials": ("Logged in using ChatGPT", 0),
+            "not logged in with success": ("Not logged in", 0),
+        }
+        for name, (message, status) in cases.items():
+            with self.subTest(name):
+                result = self.check(message, status)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("did not report the expected unauthenticated state", result.stderr)
+                self.assertNotIn("PASS", result.stdout)
 
 
 if __name__ == "__main__":

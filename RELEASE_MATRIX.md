@@ -69,7 +69,7 @@ The table reads:
 | Releases | State |
 | ---: | --- |
 | 42 | 0.149.0 to 0.172.0, latest track. `rust-v0.172.0` is built, passed every device check and is installed on the Mac. The other 41 are not built with the current recipes: the first device run of 0.172.0 found three faults (README, "What the kit changes"), every recipe of the track changed with their fixes, and the ten builds made before that (0.165.0 to 0.172.0) are history. The batch builds the track again, newest first. `rust-v0.155.1` also has the earlier binary that was the Mac's default until 2026-12-01 |
-| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 24 recipes. All stage against their own commits and one release of every layout type-checks (below). The batch for 0.2.0 to 0.98.0 has built 0.2.0 to 0.26.0 so far, and each of those 22 binaries passed the device checks that apply to its release. The releases from 0.99.0 need the large memory slot and follow the latest track |
+| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 24 recipes. All stage against their own commits and one release of every layout type-checks (below). The batch for 0.2.0 to 0.98.0 has built 0.2.0 to 0.36.0 so far, and each of those 32 binaries passed the device checks that apply to its release. The releases from 0.99.0 need the large memory slot and follow the latest track |
 | 1 | `rust-v0.11.0`: rebuilt and statically verified through its reviewed recipe; the earlier binary is complete on the Mac |
 
 What the older track has been checked with, each for i686-apple-darwin with

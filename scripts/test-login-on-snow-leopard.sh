@@ -165,10 +165,18 @@ if [ "$has_status" = yes ]; then
     status_rc=$?
     set -e
     assert_no_runtime_faults "$status_out"
-    if [ "$status_rc" -ne 1 ] || ! grep -Fq 'Not logged in' "$status_out"; then
+    # Without credentials the command ends with status 1. Most releases say
+    # "Not logged in". From 0.35.0 a run of releases, the official builds
+    # included, reports the auth file it did not find as an error instead;
+    # that is reported here under its own name.
+    if [ "$status_rc" -eq 1 ] && grep -Fq 'Not logged in' "$status_out"; then
+        login_status=not-logged-in
+    elif [ "$status_rc" -eq 1 ] &&
+         grep -Fq 'Error checking login status: No such file or directory' "$status_out"; then
+        login_status=no-auth-file
+    else
         fail_with_output "clean login status did not report the expected unauthenticated state" "$status_out"
     fi
-    login_status=not-logged-in
 fi
 
 # Exercise credential persistence without touching the user's real profile or Keychain.

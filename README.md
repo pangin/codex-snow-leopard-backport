@@ -11,7 +11,7 @@ As of 2026-12-01:
 - **The binary it replaced**, `rust-v0.155.1` (SHA-256 `a25c392d1bc5f45674575bbb8504ae12491e42c778b672c6ccdae5d33f1681d8`), is kept on the builder for rollback and is still beside the new one on the Mac.
 - **Three faults showed only on the Mac**, in builds that had passed every check made on the builder: every other wakeup of the I/O thread was lost (0.167 and later), the terminal UI ended at its first AppKit call (0.156 and later), and the terminal UI wanted a background server that a single binary cannot install (0.157 and later). "What the kit changes" describes each; all three are selected from the release's source when it is staged. The ten releases built before they were found, 0.165.0 to 0.172.0, are history and are being built again.
 - **Every final release has a recipe.** All 187 route to one: the 42 from 0.149.0 to 0.172.0 through the latest track, 144 older ones (0.2.0 to 0.148.0) through the older track described below, and 0.11.0 through its reviewed recipe. Having a recipe means the release stages against its own commit; it says nothing yet about the binary. The builds run as batches and each release is recorded in a ledger: `rust-release-status.tsv` has the current row per release, with the binary digest where one was built and the step and first error where one failed.
-- **25 releases have run on the Mac**: `rust-v0.172.0`, the 22 older releases built so far (0.2.0 to 0.26.0), and the earlier binaries of 0.155.1 and 0.11.0. `rust-release-physical.tsv` says for each which checks its run consisted of; they differ, because the earliest releases have no `completion`, no `login status` and no sign-in menu.
+- **35 releases have run on the Mac**: `rust-v0.172.0`, the 32 older releases built so far (0.2.0 to 0.36.0), and the earlier binaries of 0.155.1 and 0.11.0. `rust-release-physical.tsv` says for each which checks its run consisted of; they differ, because the earliest releases have no `completion`, no `login status` and no sign-in menu. From 0.35.0 a run of releases answers `login status` without credentials with an error about the auth file it did not find where the others say "Not logged in"; that is upstream's code, the same in the official builds, and the sign-in check records it under its own name (`no-auth-file`).
 - **Sandboxed commands do not run on 10.6**, in any release (below).
 
 `RELEASE_MATRIX.md` has the per-release record and the rules for calling a release complete.
@@ -103,7 +103,7 @@ It copies the candidate to `~/codex-candidates/<version>-<digest>/` and runs, wi
 
 No check completes a sign-in: nobody uses the one-time codes, and signing in to an account is the owner's step. What each check printed stays on the Mac under the candidate's `logs/`; the builder keeps a redacted copy and the digest the Mac computed for each file.
 
-`scripts/automation/record-physical-canary.py` turns such a run and the ledger row of the build into release-state records and a physical receipt. It writes nothing unless the ledger, the archived binary, the file the Mac checked, the machine and every check agree. `import-physical-canary-gates.py` makes the receipt of a recipe's canary that recipe's gate.
+`scripts/automation/record-physical-canary.py` turns such a run and the record of the build (the ledger row of a batch, or the build receipt of a monitor run) into release-state records and a physical receipt. It writes nothing unless that record, the archived binary, the file the Mac checked, the machine and every check agree. `import-physical-canary-gates.py` makes the receipt of a recipe's canary that recipe's gate.
 
 With `--install DIR`, and only after every check passed, it copies the currently installed binary back to `DIR`, compares digests, switches `~/.local/bin/codex` to the candidate with `install-on-snow-leopard.sh`, and confirms from a new login shell that `codex` is the candidate. Earlier versions stay on the Mac beside it; settings, credentials and history are not touched.
 
@@ -146,11 +146,15 @@ The early releases are small: 0.3.0 builds in seven minutes in a 3 GiB container
 **Completing a release** is the one step that needs the owner, because it needs the Mac. For the binary a run built (its artifact `codex-snow-leopard-...`, with the build log, and its build receipt `codex-release-receipt-build-...`):
 
 ```sh
-# 1. The receipt must name the inventory the monitor holds now.
+# 1. The receipt must name the inventory the monitor holds now. The builder's
+#    binaries have a state database of their own that follows that inventory.
+db=artifacts/monitor-bridge/release-state.sqlite3
 gh run download RUN --name codex-release-monitor-state --dir state
-python3 scripts/release-state.py import --db artifacts/release-state.sqlite3 state/inventory.tsv
-# 2. Run the checks on the Mac (next section), then record them against the build receipt.
-python3 scripts/automation/record-physical-canary.py --ref rust-vX.Y.Z \
+[ -f "$db" ] || python3 scripts/release-state.py init --db "$db"
+python3 scripts/release-state.py import --db "$db" state/inventory.tsv
+# 2. Run the checks on the Mac ("Checking and installing on the Mac"), then
+#    record them against the build receipt.
+python3 scripts/automation/record-physical-canary.py --ref rust-vX.Y.Z --db "$db" \
     --build-receipt receipt.json --artifact codex --build-log backport.log \
     --device-logs LOG_DIR --receipt physical.json
 # 3. Hand the receipt to the monitor; nothing is built.
@@ -158,7 +162,7 @@ gh workflow run codex-new-release.yml -f dry_run=false -f run_backport=false \
     -f physical_receipt_base64="$(base64 -w0 physical.json)"
 ```
 
-The monitor accepts the receipt only for the binary its own run built, from the recipe that run used, and for the inventory it holds: if upstream has tagged anything in between, the run fails and steps 1 to 3 are repeated. The database refuses to record a second build of a release over a completed run of another build; such a build is recorded in a database of its own (`--db`).
+The monitor accepts the receipt only for the binary its own run built, from the recipe that run used, and for the inventory it holds: if upstream has tagged anything in between, the run fails and steps 1 to 3 are repeated. Importing an inventory carries the recorded runs over to it and checks their files again, so the binaries recorded in that database have to stay where they were. That is also why it is not the database of the batches (`artifacts/release-state.sqlite3`): that one holds the binary each batch built, which for a release built twice is another file, and the recorder refuses to record a second build of a release over a completed run of another.
 
 The deployed workflow was exercised on 2026-11-30 and 2026-12-01 with these runs:
 
