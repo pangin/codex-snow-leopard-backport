@@ -168,14 +168,14 @@ rust-v0.25.0	2025-08-27	241d1bb216e14c0e1477c02df0ea06371a743df1	slf-04-5ac51193
 rust-v0.24.0	2025-08-26	f4242e92bd7771e5a862fbdf42de29319bfea5e6	slf-04-5ac511930f1e	1.89.0	ready	older-slf04-8075491d	not built		none	recipe exists; not built yet
 rust-v0.23.0	2025-08-20	29a40864dce65369f9aa144d2751586feb245a13	slf-03-c8304e900672	1.89.0	ready	older-slf03-5b76621b	built	2fc98e3f4593aeba68daef15a1aabb31ea09ee4323a820f731b2417843c446bd	physical	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; API request answered over HTTPS; on the Mac, 2026-12-01
 rust-v0.22.0	2025-08-15	fa3bdf23cd2a39e562456e88d47614e75109bfcc	slf-03-c8304e900672	1.88.0	ready	older-slf03-5b76621b	not built		none	recipe exists; not built yet
-rust-v0.21.0	2025-08-12	ece634208f394fd4be608ca405845e09ed52b7c4	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-f0b41ef1	built	bd8243ced14b811f4b5291c4dd9901f1a656907a46e11ab22d9a26db94148d10	static	
-rust-v0.20.0	2025-08-09	45aed5edd139c38132de044596fdd55e47236657	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-f0b41ef1	not built		none	recipe exists; not built yet
-rust-v0.19.0	2025-08-08	1dc2abd9266b51bef917fa31b223ece720793aab	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-f0b41ef1	not built		none	recipe exists; not built yet
-rust-v0.16.0	2025-08-07	9ffad621a207624abb4d7c94c0195c4ea12efc87	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-f0b41ef1	not built		none	recipe exists; not built yet
-rust-v0.15.0	2025-08-07	8f49a269657bee0d8e42f11128abcf71d2d09e68	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-f0b41ef1	not built		none	recipe exists; not built yet
-rust-v0.14.0	2025-08-06	fd92ea1e96b0695c88302331d7830f84453a6f74	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-f0b41ef1	not built		none	recipe exists; not built yet
-rust-v0.13.0	2025-08-05	615e37c3c34deb9812785fc45e4b277fdc132000	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-f0b41ef1	not built		none	recipe exists; not built yet
-rust-v0.12.0	2025-08-05	1d7924dcfb3b018f658df5982b951f006139f4ea	slf-03-c8304e900672	1.88.0	canary_required	older-slf03-f0b41ef1	not built		none	recipe exists; not built yet
+rust-v0.21.0	2025-08-12	ece634208f394fd4be608ca405845e09ed52b7c4	slf-03-c8304e900672	1.88.0	ready	older-slf03-f0b41ef1	built	bd8243ced14b811f4b5291c4dd9901f1a656907a46e11ab22d9a26db94148d10	physical	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; API request answered over HTTPS; on the Mac, 2026-12-01
+rust-v0.20.0	2025-08-09	45aed5edd139c38132de044596fdd55e47236657	slf-03-c8304e900672	1.88.0	ready	older-slf03-f0b41ef1	not built		none	recipe exists; not built yet
+rust-v0.19.0	2025-08-08	1dc2abd9266b51bef917fa31b223ece720793aab	slf-03-c8304e900672	1.88.0	ready	older-slf03-f0b41ef1	not built		none	recipe exists; not built yet
+rust-v0.16.0	2025-08-07	9ffad621a207624abb4d7c94c0195c4ea12efc87	slf-03-c8304e900672	1.88.0	ready	older-slf03-f0b41ef1	not built		none	recipe exists; not built yet
+rust-v0.15.0	2025-08-07	8f49a269657bee0d8e42f11128abcf71d2d09e68	slf-03-c8304e900672	1.88.0	ready	older-slf03-f0b41ef1	not built		none	recipe exists; not built yet
+rust-v0.14.0	2025-08-06	fd92ea1e96b0695c88302331d7830f84453a6f74	slf-03-c8304e900672	1.88.0	ready	older-slf03-f0b41ef1	not built		none	recipe exists; not built yet
+rust-v0.13.0	2025-08-05	615e37c3c34deb9812785fc45e4b277fdc132000	slf-03-c8304e900672	1.88.0	ready	older-slf03-f0b41ef1	not built		none	recipe exists; not built yet
+rust-v0.12.0	2025-08-05	1d7924dcfb3b018f658df5982b951f006139f4ea	slf-03-c8304e900672	1.88.0	ready	older-slf03-f0b41ef1	not built		none	recipe exists; not built yet
 rust-v0.11.0	2025-08-02	c3e5de0e13a6013a5e4af25e853282065c74f2c1	slf-02-52eca26f8470	1.88.0	canary_required	older-slf02-1949c383	not built		none	recipe exists; not built yet
 rust-v0.10.0	2025-07-24	e45084061e36e512d7c81043e0c3efac4752916a	slf-02-52eca26f8470	1.88.0	canary_required	older-slf02-aab87733	not built		none	recipe exists; not built yet
 rust-v0.9.0	2025-07-23	12994d3a43532fc48ab924035f85cc12cff85fa3	slf-02-52eca26f8470	1.88.0	canary_required	older-slf02-aab87733	not built		none	recipe exists; not built yet
