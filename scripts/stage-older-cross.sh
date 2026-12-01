@@ -7,7 +7,7 @@
 # that they follow the release instead of one manifest layout:
 #
 # - ring, security-framework 2.11.1, mio and tokio (and serial2, webbrowser,
-#   coreaudio-sys, mach2 and an aws-lc-sys whose build script cannot
+#   coreaudio-sys, mach2, cpal and an aws-lc-sys whose build script cannot
 #   cross-compile, where the release locks them) are copied from the
 #   downloaded registry at exactly the locked version, after their archives
 #   were checked against the checksums in the release's own lock, and
@@ -138,12 +138,22 @@ if [[ "$mach2_version" =~ ^0\.4\.[0-9]+$ ]]; then
     mach2_patched=$mach2_version
 fi
 
+# cpal 0.15, the voice input itself, assigns audio format flags that the
+# Mac OS X 10.6 headers declare in a plain enum, which binds as a signed
+# integer, to an unsigned field.
+cpal_version=$(single_version cpal)
+cpal_patched=
+if [[ "$cpal_version" =~ ^0\.15\.[0-9]+$ ]]; then
+    cpal_patched=$cpal_version
+fi
+
 local_crates=(ring security-framework mio tokio)
 [[ -n "$serial2_version" ]] && local_crates+=(serial2)
 [[ -n "$webbrowser_version" ]] && local_crates+=(webbrowser)
 [[ -n "$aws_lc_sys_patched" ]] && local_crates+=(aws-lc-sys)
 [[ -n "$coreaudio_sys_version" ]] && local_crates+=(coreaudio-sys)
 [[ -n "$mach2_patched" ]] && local_crates+=(mach2)
+[[ -n "$cpal_patched" ]] && local_crates+=(cpal)
 
 # Source patches, chosen by what the tree contains. Each entry is a patch
 # file below patches/; a release that needs none stages with none.
@@ -176,6 +186,20 @@ select_source_patches() {
             echo "unsupported: the CLI of $CODEX_TAG links V8, which has no 32-bit macOS build, and it cannot be taken out: ${v8_report#stub-v8-for-code-mode: }" >&2
             return 1
         fi
+    fi
+    # From 0.119 to 0.139 the TUI links WebRTC through codex-realtime-webrtc,
+    # whose macOS backend is a prebuilt library that has no 32-bit form. The
+    # crate has a path for platforms without one, and the rule the latest
+    # track uses for user verification sends this target down it.
+    realtime_webrtc=
+    if grep -Eq '^codex-realtime-webrtc[[:space:]]*=' <<< "$(tree_file tui/Cargo.toml || true)"; then
+        local webrtc_manifest
+        webrtc_manifest=$(tree_file realtime-webrtc/Cargo.toml || true)
+        if [[ "$(grep -Fxc "[target.'cfg(target_os = \"macos\")'.dependencies]" <<< "$webrtc_manifest")" != 1 ]]; then
+            echo "unsupported: the TUI of $CODEX_TAG links WebRTC, and codex-realtime-webrtc does not keep its macOS backend in one dependency table" >&2
+            return 1
+        fi
+        realtime_webrtc=cfg-rule
     fi
     # From 0.143 the HTTP client reads the system proxy settings through
     # APIs newer than Mac OS X 10.6 and builds its TLS clients itself. The
@@ -251,7 +275,9 @@ if [[ "$mode" == "--print-selection" ]]; then
     printf 'aws-lc-sys=%s\n' "${aws_lc_sys_patched:-none}"
     printf 'coreaudio-sys=%s\n' "${coreaudio_sys_version:-none}"
     printf 'mach2=%s\n' "${mach2_patched:-none}"
+    printf 'cpal=%s\n' "${cpal_patched:-none}"
     printf 'v8=%s\n' "${v8_version:-none}"
+    printf 'realtime-webrtc=%s\n' "${realtime_webrtc:-none}"
     if [[ ${#source_patches[@]} -eq 0 ]]; then
         printf 'source=none\n'
     else
@@ -362,6 +388,10 @@ if [[ -n "$mach2_patched" ]]; then
     stage_crate mach2 "$mach2_patched"
     apply_crate_patch mach2 "$older_patches/mach2-thread-status-on-32-bit-x86.patch"
 fi
+if [[ -n "$cpal_patched" ]]; then
+    stage_crate cpal "$cpal_patched"
+    apply_crate_patch cpal "$older_patches/cpal-format-flags-from-10.6-headers.patch"
+fi
 if [[ -n "$v8_version" ]]; then
     # The stand-in needs nothing of the real crate but its manifest.
     v8_source=$(locate_crate v8 "$v8_version")
@@ -374,6 +404,9 @@ for source_patch in "${source_patches[@]}"; do
     git -C "$codex_root" apply --check "$source_patch"
     git -C "$codex_root" apply "$source_patch"
 done
+if [[ -n "$realtime_webrtc" ]]; then
+    python3 "$script_root/scripts/exclude-x86-from-macos-cfg.py" "$codex_rs/realtime-webrtc"
+fi
 
 python3 "$script_root/scripts/patch-local-crates.py" \
     --manifest "$codex_rs/Cargo.toml" "${local_crates[@]}"

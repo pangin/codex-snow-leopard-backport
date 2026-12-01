@@ -22,12 +22,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf13-1683ccd6",
+      "recipe_id": "older-slf13-4a5988d8",
       "family_id": "slf-13-f6ed1e135af2",
       "family_signature_sha256": "f6ed1e135af2a42caeba9b3955477bf27341005f134073bba1e657ed4d900e99",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf13-1683ccd6/recipe.json",
-      "recipe_digest": "6231c262ad6cacc30a7ae2d7b2258c611cf6ca45c853127b60d96b4f702463f1",
+      "manifest_path": "scripts/recipes/older-slf13-4a5988d8/recipe.json",
+      "recipe_digest": "c2f3c0d0c81d0cbdedc1ae56507d17dcb115fea77d2d3b52f7e5552789cb46cd",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -44,12 +44,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf13-df1638fd",
+      "recipe_id": "older-slf13-cd114812",
       "family_id": "slf-13-f6ed1e135af2",
       "family_signature_sha256": "f6ed1e135af2a42caeba9b3955477bf27341005f134073bba1e657ed4d900e99",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf13-df1638fd/recipe.json",
-      "recipe_digest": "6372339f7d9bdc3da05bac9ce01830bb0f5b4689216d60056f8f5da46336a0b4",
+      "manifest_path": "scripts/recipes/older-slf13-cd114812/recipe.json",
+      "recipe_digest": "5f7840659beae8f7c1f4fbe29b387c075220b0ef47c71b9172f323437dd7166d",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -66,12 +66,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf13-960e15d9",
+      "recipe_id": "older-slf13-d98d4414",
       "family_id": "slf-13-f6ed1e135af2",
       "family_signature_sha256": "f6ed1e135af2a42caeba9b3955477bf27341005f134073bba1e657ed4d900e99",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf13-960e15d9/recipe.json",
-      "recipe_digest": "9dae8c56442d12ec257ba4498641b13b1f1ba1d8475adb9ac5bde46a6d1d438f",
+      "manifest_path": "scripts/recipes/older-slf13-d98d4414/recipe.json",
+      "recipe_digest": "8bc22dfb336b769ee7ec16d83ce43ad79f38cccd476bff697eb76459472383dc",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -90,12 +90,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf13-5b6d27c1",
+      "recipe_id": "older-slf13-2fb2acae",
       "family_id": "slf-13-f6ed1e135af2",
       "family_signature_sha256": "f6ed1e135af2a42caeba9b3955477bf27341005f134073bba1e657ed4d900e99",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf13-5b6d27c1/recipe.json",
-      "recipe_digest": "fc7c4f89b67b62d6bc71e8e88ccac98650a360cfcb3d89e143cc8ec2d3931dcc",
+      "manifest_path": "scripts/recipes/older-slf13-2fb2acae/recipe.json",
+      "recipe_digest": "c4b53ba53a0e2ab158831e88c8be0bf98760ee28f4ca116bf291b8a14c646035",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -113,12 +113,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf13-07bf4723",
+      "recipe_id": "older-slf13-885291d1",
       "family_id": "slf-13-f6ed1e135af2",
       "family_signature_sha256": "f6ed1e135af2a42caeba9b3955477bf27341005f134073bba1e657ed4d900e99",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf13-07bf4723/recipe.json",
-      "recipe_digest": "ecfea0af58e8e86a0803d7bbe27485561b7c7c90b0c1552172502ffd1502c7e6",
+      "manifest_path": "scripts/recipes/older-slf13-885291d1/recipe.json",
+      "recipe_digest": "51ee8faa923f72ceed66e110216f35ff5b8803442aefde88deaf71fc2c03b598",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -142,12 +142,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf13-6a4e88b8",
+      "recipe_id": "older-slf13-ec4ea71e",
       "family_id": "slf-13-f6ed1e135af2",
       "family_signature_sha256": "f6ed1e135af2a42caeba9b3955477bf27341005f134073bba1e657ed4d900e99",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf13-6a4e88b8/recipe.json",
-      "recipe_digest": "582cb2d803f5ca5e85322e65804c11b5b720037cbc19e69ba07f5f9e9adc7c87",
+      "manifest_path": "scripts/recipes/older-slf13-ec4ea71e/recipe.json",
+      "recipe_digest": "a03cf123271687d79fba3fac0b2d8835385fac2d67273fe4fc0c718ba782f76b",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -165,12 +165,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf12-8ffa4b33",
+      "recipe_id": "older-slf12-c380f4ad",
       "family_id": "slf-12-10729c42bf04",
       "family_signature_sha256": "10729c42bf04e185ec3f39bd68158bed17e32be331cebd88a7390ea97964cbcc",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf12-8ffa4b33/recipe.json",
-      "recipe_digest": "bccbb9c1dc2b3f2ab4588ebfa0262bddafc39f647386d0a98eb0176290bdffc5",
+      "manifest_path": "scripts/recipes/older-slf12-c380f4ad/recipe.json",
+      "recipe_digest": "510788a9a93048a665d8f9d70a28017c54a681e714fc208287450e1ae82353d1",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -195,16 +195,17 @@
       ]
     },
     {
-      "recipe_id": "older-slf12-bde2955f",
+      "recipe_id": "older-slf12-3d48be68",
       "family_id": "slf-12-10729c42bf04",
       "family_signature_sha256": "10729c42bf04e185ec3f39bd68158bed17e32be331cebd88a7390ea97964cbcc",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf12-bde2955f/recipe.json",
-      "recipe_digest": "dd1184e402f9cef75acd7a200f6fcbfba620e2c13b2a284f258b3dfe66d7a3c1",
+      "manifest_path": "scripts/recipes/older-slf12-3d48be68/recipe.json",
+      "recipe_digest": "f6e953dd62c0e145cca623d6b46b81ea13a0a2745aee11b5eafd01d91b9bddfa",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
         "coreaudio-sys@0.2.17",
+        "cpal@0.15.3",
         "mach2@0.4.3",
         "mio@1.2.0",
         "ring@0.17.14",
@@ -220,16 +221,17 @@
       ]
     },
     {
-      "recipe_id": "older-slf11-3db147eb",
+      "recipe_id": "older-slf11-63c9e36d",
       "family_id": "slf-11-ecc68557868e",
       "family_signature_sha256": "ecc68557868e4adc1ca392d0ad82674ed05df2b9d7928c73cdf407a28d1f1ad1",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf11-3db147eb/recipe.json",
-      "recipe_digest": "bf69adb15209c949c6211b4494a87932a5ec7cf2b569bde64ab6e5865802680f",
+      "manifest_path": "scripts/recipes/older-slf11-63c9e36d/recipe.json",
+      "recipe_digest": "ff8e2a1956686282288f13b2d64228c48811c9db2f699367b11b0f050ea57d05",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
         "coreaudio-sys@0.2.17",
+        "cpal@0.15.3",
         "mach2@0.4.3",
         "mio@1.1.1",
         "ring@0.17.14",
@@ -250,16 +252,17 @@
       ]
     },
     {
-      "recipe_id": "older-slf11-e4a18641",
+      "recipe_id": "older-slf11-05e366ef",
       "family_id": "slf-11-ecc68557868e",
       "family_signature_sha256": "ecc68557868e4adc1ca392d0ad82674ed05df2b9d7928c73cdf407a28d1f1ad1",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf11-e4a18641/recipe.json",
-      "recipe_digest": "c4d19965dfebb4c4b839152bba5a8879dc235deef1eedd08a79c4fab4c46b91d",
+      "manifest_path": "scripts/recipes/older-slf11-05e366ef/recipe.json",
+      "recipe_digest": "14cdc48a77308e37b581d97cdf434be6f3f3272847bb263196aa9dfdc3d0a3e3",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
         "coreaudio-sys@0.2.17",
+        "cpal@0.15.3",
         "mach2@0.4.3",
         "mio@1.1.1",
         "ring@0.17.14",
@@ -271,8 +274,6 @@
       ],
       "canary_ref": "rust-v0.132.0",
       "supported_refs": [
-        "rust-v0.117.0",
-        "rust-v0.118.0",
         "rust-v0.119.0",
         "rust-v0.120.0",
         "rust-v0.121.0",
@@ -288,17 +289,45 @@
       ]
     },
     {
-      "recipe_id": "older-slf09-8f81e6df",
+      "recipe_id": "older-slf11-df0e6c17",
+      "family_id": "slf-11-ecc68557868e",
+      "family_signature_sha256": "ecc68557868e4adc1ca392d0ad82674ed05df2b9d7928c73cdf407a28d1f1ad1",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf11-df0e6c17/recipe.json",
+      "recipe_digest": "a9a8b0b08a06d8c2f0858a5df1109834eabcd312bd7e7613a7e4399580cb391d",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "coreaudio-sys@0.2.17",
+        "cpal@0.15.3",
+        "mach2@0.4.3",
+        "mio@1.1.1",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "serial2@0.2.33",
+        "tokio@1.49.0",
+        "v8@146.4.0",
+        "webbrowser@1.0.6"
+      ],
+      "canary_ref": "rust-v0.118.0",
+      "supported_refs": [
+        "rust-v0.117.0",
+        "rust-v0.118.0"
+      ]
+    },
+    {
+      "recipe_id": "older-slf09-98d7fe54",
       "family_id": "slf-09-242ad012a8dc",
       "family_signature_sha256": "242ad012a8dc073d480f81c9ab8462f29c349aeb388bc5e4241650803efa5564",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf09-8f81e6df/recipe.json",
-      "recipe_digest": "c834b108774cb8b718dc96860e98d3ca447b3ec66160606f24fbd01155879a10",
+      "manifest_path": "scripts/recipes/older-slf09-98d7fe54/recipe.json",
+      "recipe_digest": "8bb911b7e5d006b1867099f611b57ae5ee730104a0b9093cc67c20d7a8418c3d",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
         "aws-lc-sys@0.37.0",
         "coreaudio-sys@0.2.17",
+        "cpal@0.15.3",
         "mach2@0.4.3",
         "mio@1.1.1",
         "ring@0.17.14",
@@ -321,17 +350,18 @@
       ]
     },
     {
-      "recipe_id": "older-slf10-8693ed60",
+      "recipe_id": "older-slf10-5569e75c",
       "family_id": "slf-10-05592d942f22",
       "family_signature_sha256": "05592d942f224bd0ebde0aad6e48e4ec5c9d6aa99f1bf2bb1c4c2518074af58c",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf10-8693ed60/recipe.json",
-      "recipe_digest": "795dc443259ecb512249ddcf002c988b09f9642fed3efb3d8a1e785e93c208c9",
+      "manifest_path": "scripts/recipes/older-slf10-5569e75c/recipe.json",
+      "recipe_digest": "776feed28a33d54c423babb789dc6fb99ba77ec96c9e23d25c163f6587802f0f",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
         "aws-lc-sys@0.37.0",
         "coreaudio-sys@0.2.17",
+        "cpal@0.15.3",
         "mach2@0.4.3",
         "mio@1.1.1",
         "ring@0.17.14",
@@ -346,12 +376,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf09-d799a735",
+      "recipe_id": "older-slf09-e1ff40c1",
       "family_id": "slf-09-242ad012a8dc",
       "family_signature_sha256": "242ad012a8dc073d480f81c9ab8462f29c349aeb388bc5e4241650803efa5564",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf09-d799a735/recipe.json",
-      "recipe_digest": "5b7959b711bb3385537466bb0d178cd86174731dd85b9b03449a439585b814bd",
+      "manifest_path": "scripts/recipes/older-slf09-e1ff40c1/recipe.json",
+      "recipe_digest": "6f9bc12f1416d6f0218f6e200393af44f4bf83d239733e37300311587dee4588",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -374,12 +404,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf08-a4ced237",
+      "recipe_id": "older-slf08-3540a45f",
       "family_id": "slf-08-9d68770147bc",
       "family_signature_sha256": "9d68770147bc14fc4a0e3932e07212715d6fead963ae02502e4c74417ec60d56",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf08-a4ced237/recipe.json",
-      "recipe_digest": "20829690c6f87ff0d7af7a9801cbe01bcd9305cb6b70e1f5c19b9e15bef88440",
+      "manifest_path": "scripts/recipes/older-slf08-3540a45f/recipe.json",
+      "recipe_digest": "550cb27799e19a74f7c52b351889c233152bd2504dc6ef54262945a2e0f4a0a9",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -399,12 +429,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf07-f8392e90",
+      "recipe_id": "older-slf07-65c7e6fd",
       "family_id": "slf-07-33faabf3ba60",
       "family_signature_sha256": "33faabf3ba6006764b614709fb6755d706275db18297b00157fd4bd997e68767",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf07-f8392e90/recipe.json",
-      "recipe_digest": "6c6ba2fd873ec30feb41c1513318c5fe525e6df2f1fb903231c9bd0f3592d75c",
+      "manifest_path": "scripts/recipes/older-slf07-65c7e6fd/recipe.json",
+      "recipe_digest": "123d8b6ef70f7ac9f29e105ec13d16884e62815f19d8f3fe994d437d2f93f98b",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -427,12 +457,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf06-de8e971d",
+      "recipe_id": "older-slf06-d5f340f2",
       "family_id": "slf-06-d826f44bf08c",
       "family_signature_sha256": "d826f44bf08c2589d95c62c93dfc7f7783abeb43212965deec50c6e014cc23a3",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf06-de8e971d/recipe.json",
-      "recipe_digest": "4e9ad3a976d75e024cc38e95ef8a424063db487ba695086ce8fd7d776519180f",
+      "manifest_path": "scripts/recipes/older-slf06-d5f340f2/recipe.json",
+      "recipe_digest": "3f4afe0666b39bb46053e4317c558eef171c4d5270f09d59985766296e0560df",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -456,12 +486,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf04-0abe585c",
+      "recipe_id": "older-slf04-97762f20",
       "family_id": "slf-04-5ac511930f1e",
       "family_signature_sha256": "5ac511930f1e9ad0e660bd9e315278ddbce7c9fee54313a883daa4aa20076458",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf04-0abe585c/recipe.json",
-      "recipe_digest": "ea5946bb979eaed25d614a9a1b66e005cacdda50cd7eee194125236cf6f56020",
+      "manifest_path": "scripts/recipes/older-slf04-97762f20/recipe.json",
+      "recipe_digest": "d9cc88bef6e465bf7cfe473a61dbc17fe2644903f8b17c802e5693ba59471833",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -488,12 +518,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf04-e5ad7406",
+      "recipe_id": "older-slf04-67273da6",
       "family_id": "slf-04-5ac511930f1e",
       "family_signature_sha256": "5ac511930f1e9ad0e660bd9e315278ddbce7c9fee54313a883daa4aa20076458",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf04-e5ad7406/recipe.json",
-      "recipe_digest": "b0ad123c211f7076e2a25e2d6136e3473ab999b70897a9313dc83cb005eaa568",
+      "manifest_path": "scripts/recipes/older-slf04-67273da6/recipe.json",
+      "recipe_digest": "cce64967ef620fc7143d773d4e0aa8f33bbf58b800eedc1c0b0d88a11958bb49",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -545,12 +575,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf05-a3b3eee3",
+      "recipe_id": "older-slf05-41804ba9",
       "family_id": "slf-05-32d387289a9b",
       "family_signature_sha256": "32d387289a9b85767b49e5ca0c9fc153edc0781255534bed9b5d7b4e7a82ad86",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf05-a3b3eee3/recipe.json",
-      "recipe_digest": "053df49f140ec22cc8919a499a81324857cd713d30c2972638328007d3d3ee39",
+      "manifest_path": "scripts/recipes/older-slf05-41804ba9/recipe.json",
+      "recipe_digest": "c7308fe680267096e0bcc7ab1c030cf02a40b0f3fae426e2382ca92cd39a7167",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -567,12 +597,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf03-d2f118e6",
+      "recipe_id": "older-slf03-faea81b3",
       "family_id": "slf-03-c8304e900672",
       "family_signature_sha256": "c8304e900672307b7dfae53e302fac65634311eb2b15b4904f8244dc5626de1a",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf03-d2f118e6/recipe.json",
-      "recipe_digest": "4ee9d6eb462919b0a765df3e678eac48e2d4e3558df09b52c1718f9b0736ed56",
+      "manifest_path": "scripts/recipes/older-slf03-faea81b3/recipe.json",
+      "recipe_digest": "8b6ccf80b57fac18e07abcfd1e1145f493328edd52d40e898c00fc859868bd30",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -589,12 +619,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf03-2b7799d8",
+      "recipe_id": "older-slf03-b5be525e",
       "family_id": "slf-03-c8304e900672",
       "family_signature_sha256": "c8304e900672307b7dfae53e302fac65634311eb2b15b4904f8244dc5626de1a",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf03-2b7799d8/recipe.json",
-      "recipe_digest": "aa0f32b56c5e6c8f9b15a67643915dfd7141477bea20f5115c5cd667e239f47b",
+      "manifest_path": "scripts/recipes/older-slf03-b5be525e/recipe.json",
+      "recipe_digest": "4cf4f413b903442fe140012c1f0201530e4e29f672b21c1912b6d95e7db916a0",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -616,12 +646,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf02-0c817af5",
+      "recipe_id": "older-slf02-0e64dafd",
       "family_id": "slf-02-52eca26f8470",
       "family_signature_sha256": "52eca26f847035b7199b01af631a5946c7f0156701c280699ae79da966b7f67e",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf02-0c817af5/recipe.json",
-      "recipe_digest": "c27da1818ba07addd4e7bc87088b2ba8198280ce9b38ec6ef1cc97d2e1214725",
+      "manifest_path": "scripts/recipes/older-slf02-0e64dafd/recipe.json",
+      "recipe_digest": "c859bed3c65f32f3a4e47b726a2541f655c15b7344a1c0e0129deb61f65f9b6a",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
@@ -641,12 +671,12 @@
       ]
     },
     {
-      "recipe_id": "older-slf01-feb9b201",
+      "recipe_id": "older-slf01-dbfd9e1d",
       "family_id": "slf-01-ab6914c92c1f",
       "family_signature_sha256": "ab6914c92c1fa5d2ec91d7cb61c0973c40a9877f367964a610eea7013329c65d",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf01-feb9b201/recipe.json",
-      "recipe_digest": "37e38dcd5a9b3342bee0e0f99df23b95097067607a0487f0ae073e35e7886cc3",
+      "manifest_path": "scripts/recipes/older-slf01-dbfd9e1d/recipe.json",
+      "recipe_digest": "9ec386dc00ca4d316ca8ec2f8daad0b27ca55ec2c2b6872473b95ee8005473fd",
       "stage_script": "scripts/stage-older-release.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [

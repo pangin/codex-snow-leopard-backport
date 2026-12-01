@@ -23,6 +23,7 @@ CRATE_PATCHES = {
     "aws-lc-sys": ROOT / "patches/older/aws-lc-sys-skip-memcmp-check-when-cross.patch",
     "coreaudio-sys": ROOT / "patches/older/coreaudio-sys-names-newer-than-10.6.patch",
     "mach2": ROOT / "patches/older/mach2-thread-status-on-32-bit-x86.patch",
+    "cpal": ROOT / "patches/older/cpal-format-flags-from-10.6-headers.patch",
     "ring": ROOT / "patches/latest/ring-i686-apple-darwin.patch",
     "mio": ROOT / "patches/latest/mio-fdupfd-snow-leopard.patch",
     "tokio": ROOT / "patches/latest/tokio-fdupfd-snow-leopard.patch",
@@ -257,12 +258,20 @@ class OlderTrackStage(unittest.TestCase):
         self.assertEqual((0x6F757470).to_bytes(4, "big"), b"outp")
         self.assertIn("pub const kAudioUnitRenderAction_DoNotCheckRenderArgs: ::std::os::raw::c_uint = 1 << 9;",
                       bindings)
-        # The same voice input brings mach2 0.4, which needs its module on x86.
-        commit = self.release(self.FULL | {"coreaudio-sys": "0.2.17", "mach2": "0.4.3"})
-        self.assertIn("mach2=0.4.3", self.stage(commit, "--print-selection").stdout.split())
+        # The same voice input brings mach2 0.4, which needs its module on
+        # x86, and is cpal 0.15, which needs one cast.
+        commit = self.release(self.FULL | {"coreaudio-sys": "0.2.17", "mach2": "0.4.3", "cpal": "0.15.3"})
+        selection = self.stage(commit, "--print-selection").stdout.split()
+        self.assertIn("mach2=0.4.3", selection)
+        self.assertIn("cpal=0.15.3", selection)
         self.assertEqual(self.stage(commit).returncode, 0)
         status = (self.checkout / "codex-rs/patches/mach2/src/thread_status.rs").read_text(encoding="utf-8")
         self.assertIn('#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]\nmod x86_64 {', status)
+        audio = (self.checkout / "codex-rs/patches/cpal/src/host/coreaudio/mod.rs").read_text(encoding="utf-8")
+        self.assertIn("mFormatFlags: format_flags as _,", audio)
+        # A later cpal is left as locked, like a later mach2.
+        self.assertIn("cpal=none",
+                      self.stage(self.release(self.FULL | {"cpal": "0.18.2"}), "--print-selection").stdout.split())
         # A later mach2 is left as locked.
         later = self.stage(self.release(self.FULL | {"mach2": "0.6.0"}), "--print-selection")
         self.assertIn("mach2=none", later.stdout.split())
@@ -271,6 +280,47 @@ class OlderTrackStage(unittest.TestCase):
         self.assertEqual(refused.returncode, 1)
         self.assertIn("locks coreaudio-sys 0.3.0, which this track has no patch for", refused.stderr)
 
+    WEBRTC = {
+        "tui/Cargo.toml": '[dependencies]\ncodex-realtime-webrtc = { workspace = true }\n',
+        "realtime-webrtc/Cargo.toml": (
+            '[package]\nname = "codex-realtime-webrtc"\n\n'
+            "[target.'cfg(target_os = \"macos\")'.dependencies]\nlibwebrtc = \"0.3\"\n"
+        ),
+        "realtime-webrtc/src/lib.rs": (
+            '#[cfg(target_os = "macos")]\nmod native;\n\n'
+            'pub fn start() -> Result<(), String> {\n'
+            '    #[cfg(target_os = "macos")]\n    return native::start();\n'
+            '    #[cfg(not(target_os = "macos"))]\n    Err("unsupported".to_string())\n}\n'
+        ),
+        "realtime-webrtc/src/native.rs": "pub fn start() -> Result<(), String> { Ok(()) }\n",
+    }
+
+    def test_a_tui_that_links_webrtc_takes_the_path_without_it(self) -> None:
+        commit = self.release(self.FULL, extra=self.WEBRTC)
+        selection = self.stage(commit, "--print-selection")
+        self.assertEqual(selection.returncode, 0, selection.stderr)
+        self.assertIn("realtime-webrtc=cfg-rule", selection.stdout.split())
+        result = self.stage(commit)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        crate = self.checkout / "codex-rs/realtime-webrtc"
+        narrowed = 'all(target_os = "macos", not(target_arch = "x86"))'
+        self.assertIn(f"[target.'cfg({narrowed})'.dependencies]", (crate / "Cargo.toml").read_text())
+        source = (crate / "src/lib.rs").read_text(encoding="utf-8")
+        self.assertEqual(source.count(narrowed), 3)
+        self.assertIn(f"#[cfg(not({narrowed}))]", source)
+
+        # Once the TUI no longer depends on the crate, it is left alone.
+        without = dict(self.WEBRTC, **{"tui/Cargo.toml": "[dependencies]\nserde = \"1\"\n"})
+        self.git("reset", "-q", "--hard")
+        self.git("clean", "-qfd")
+        later = self.stage(self.release(self.FULL, extra=without), "--print-selection")
+        self.assertIn("realtime-webrtc=none", later.stdout.split())
+        # A crate that keeps its macOS backend elsewhere is not rewritten by guesswork.
+        odd = dict(self.WEBRTC, **{"realtime-webrtc/Cargo.toml": "[dependencies]\nlibwebrtc = \"0.3\"\n"})
+        refused = self.stage(self.release(self.FULL, extra=odd), "--print-selection")
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("links WebRTC, and codex-realtime-webrtc does not keep its macOS backend", refused.stderr)
+
     def test_a_release_without_the_optional_crates_gets_only_the_four(self) -> None:
         commit = self.release(self.EARLY)
         selection = self.stage(commit, "--print-selection")
@@ -278,7 +328,8 @@ class OlderTrackStage(unittest.TestCase):
         self.assertEqual(
             selection.stdout.split(),
             ["mio=1.0.4", "tokio=1.46.1", "serial2=none", "webbrowser=none", "aws-lc-sys=none",
-             "coreaudio-sys=none", "mach2=none", "v8=none", "source=none"],
+             "coreaudio-sys=none", "mach2=none", "cpal=none", "v8=none", "realtime-webrtc=none",
+             "source=none"],
         )
         self.assertEqual(self.stage(commit).returncode, 0)
         self.assertEqual(
@@ -312,7 +363,8 @@ class OlderTrackStage(unittest.TestCase):
         self.assertEqual(first.split("\t")[:2], ["rust-v0.9.0", old])
         self.assertEqual(first.split("\t")[9:11],
                          ["mio=1.0.4;tokio=1.46.1;serial2=none;webbrowser=none;aws-lc-sys=none;"
-                          "coreaudio-sys=none;mach2=none;v8=none;source=none", "ok"])
+                          "coreaudio-sys=none;mach2=none;cpal=none;v8=none;realtime-webrtc=none;"
+                          "source=none", "ok"])
         self.assertEqual(second.split("\t")[4], "2.11.1,3.5.1")
         self.assertIn("serial2=0.2.31;webbrowser=1.0.5", second.split("\t")[9])
 

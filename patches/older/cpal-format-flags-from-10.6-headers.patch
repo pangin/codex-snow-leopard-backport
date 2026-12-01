@@ -1,0 +1,14 @@
+diff --git a/src/host/coreaudio/mod.rs b/src/host/coreaudio/mod.rs
+--- a/src/host/coreaudio/mod.rs
++++ b/src/host/coreaudio/mod.rs
+@@ -61,7 +61,9 @@
+         mChannelsPerFrame: n_channels as _,
+         mBytesPerPacket: bytes_per_packet as _,
+         mFramesPerPacket: frames_per_packet as _,
+-        mFormatFlags: format_flags,
++        // Snow Leopard backport: the Mac OS X 10.6 headers declare these
++        // flags in a plain enum, which binds as a signed integer.
++        mFormatFlags: format_flags as _,
+         mFormatID: kAudioFormatLinearPCM,
+         mSampleRate: sample_rate as _,
+         ..Default::default()

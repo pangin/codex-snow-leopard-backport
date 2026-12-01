@@ -65,20 +65,32 @@ canary, `rust-v0.11.0` is ready), and the table reads:
 
 | Releases | State |
 | ---: | --- |
-| 42 | 0.149.0 to 0.172.0, latest track. `rust-v0.172.0`, `0.171.0`, `0.170.0`, `0.169.1` and `0.169.0` are built and statically verified; the batch is building the others, newest first. `rust-v0.155.1` also has the earlier binary that is installed on the Mac |
-| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 23 recipes. All stage against their own commits. The track was still changing while its layouts were type-checked, so the builds made so far (`rust-v0.2.0`, `rust-v0.3.0`) belong to earlier versions of their recipes and are history; each was built twice, in different directories, with identical results (`1c0a7df3...54c0f` and `1d353804...0a14bc`). `rust-v0.4.0` is complete on the Mac with the earlier binary |
+| 42 | 0.149.0 to 0.172.0, latest track. The eight newest, `rust-v0.172.0` down to `rust-v0.167.1`, are built and statically verified; the batch is building the others, newest first. `rust-v0.155.1` also has the earlier binary that is installed on the Mac |
+| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 24 recipes. All stage against their own commits and one release of every layout type-checks (below). The track kept changing until then, so the few builds made earlier (`rust-v0.2.0`, `rust-v0.3.0`) belong to earlier versions of their recipes and are history; each was built twice, in different directories, with identical results (`1c0a7df3...54c0f` and `1d353804...0a14bc`). `rust-v0.4.0` is complete on the Mac with the earlier binary |
 | 1 | `rust-v0.11.0`: rebuilt and statically verified through its reviewed recipe; the earlier binary is complete on the Mac |
 
-What the older track's type-checks (`build-older-cross.sh --check`) have shown
-so far, each for i686-apple-darwin with the patched Rust 1.95:
+What the older track has been checked with, each for i686-apple-darwin with
+the patched Rust 1.95. A type-check (`build-older-cross.sh --check`) compiles
+every crate of the CLI without generating code or linking:
 
 | Release | Stands for | Result |
 | --- | --- | --- |
-| `rust-v0.3.0` | 0.2 to 0.21: four replaced crates | type-checks, builds, static verification passes |
+| `rust-v0.3.0` | 0.2 to 0.21: four replaced crates | type-checks; builds; static verification passes |
 | `rust-v0.23.0` | `webbrowser` 1.0 | type-checks |
 | `rust-v0.63.0` | `serial2`, clipboard and keyring crates | type-checks |
-| `rust-v0.146.1` | V8 stand-in, proxy source before 0.149, client builder without a Rustls switch | type-checks |
-| `rust-v0.116.0`, `rust-v0.117.0` | `aws-lc-sys` 0.37, voice input, first V8 layout | each check found one more crate that needed a patch (`aws-lc-sys`, `coreaudio-sys`, `mach2`); being checked again |
+| `rust-v0.105.0` | first voice input; `serial2` 0.2.34, `webbrowser` 1.1 | type-checks |
+| `rust-v0.116.0` | `aws-lc-sys` 0.37, voice input | type-checks |
+| `rust-v0.117.0` | first V8 layout | type-checks |
+| `rust-v0.130.0` | V8, voice input and WebRTC together | type-checks |
+| `rust-v0.142.5` | last V8 layout before the proxy source | type-checks |
+| `rust-v0.143.0`, `0.144.0`, `0.145.0` | proxy factory builds the clients (two auth layouts) | type-check |
+| `rust-v0.146.1` | V8 stand-in, proxy source, client builder without a Rustls switch | type-checks; builds (252,596,040 bytes, SHA-256 `f2e4c2d799c297ffd4732452e35709f33f5179f9a09667e77b9ad6f73947b4b6`); static verification passes. A trial build outside the batch, made before the last change to the staging script |
+| `rust-v0.148.0` | proxy source without V8 in the CLI | type-checks |
+
+The first checks of 0.116, 0.117, 0.130 and the first link of 0.146.1 each
+stopped at one more thing 10.6 lacks; those are the patches for `aws-lc-sys`,
+`coreaudio-sys`, `mach2`, `cpal`, WebRTC and `SecTrustSetOCSPResponse`
+described in the README.
 
 "Verification" in that table is `physical` only for the exact binary that ran
 on the Mac, `static` for a binary that passed the verifier here, and `none`

@@ -123,7 +123,8 @@ echo "built-with-rust=$OLDER_TRACK_RUST" >&2
 mkdir -p -- "$compat_build_dir"
 cp -- "$script_root/compat/codex_sl_compat.h" "$compat_header"
 compat_objects=()
-for compat_source in getentropy at_family acl_permset_mask; do
+# The latest track's three, and one entry point only older releases call.
+for compat_source in getentropy at_family acl_permset_mask sec_trust_ocsp; do
     OSXCROSS_TARGET_DIR="$osxcross_target_dir" SDKROOT="$sdkroot" MACOSX_DEPLOYMENT_TARGET=10.6 \
         "$cc" -I"$compat_build_dir" -include "$compat_header" \
         -c "$script_root/compat/$compat_source.c" -o "$compat_build_dir/$compat_source.o"

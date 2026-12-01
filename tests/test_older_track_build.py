@@ -182,11 +182,19 @@ class OlderBuildStep(Fixture):
             "export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=8",
             "export CARGO_PROFILE_RELEASE_DEBUG=0",
             "export MACOSX_DEPLOYMENT_TARGET=10.6",
-            "for compat_source in getentropy at_family acl_permset_mask; do",
             "-C target-cpu=yonah -C link-arg=$compat_archive",
         ):
             self.assertIn(shared, build)
             self.assertIn(shared, latest)
+        # The same compatibility entry points, and one more for a function
+        # only older releases call.
+        self.assertIn("for compat_source in getentropy at_family acl_permset_mask; do", latest)
+        self.assertIn("for compat_source in getentropy at_family acl_permset_mask sec_trust_ocsp; do", build)
+        shim = (ROOT / "compat/sec_trust_ocsp.c").read_text(encoding="utf-8")
+        self.assertIn("int32_t SecTrustSetOCSPResponse(void *trust, const void *response_data) {", shim)
+        # It accepts the call; it must never be turned into a way to skip the evaluation.
+        self.assertIn("return 0; /* errSecSuccess */", shim)
+        self.assertNotIn("SecTrustEvaluate", shim.split("*/", 1)[1])
         # The latest track's manifest patch for aws-lc-sys, as a Cargo setting.
         self.assertIn('aws_lc_profile=(--config "profile.release.package.aws-lc-sys.opt-level=0")', build)
         self.assertIn('"$cargo" rustc "${aws_lc_profile[@]}" --release --locked --offline', build)

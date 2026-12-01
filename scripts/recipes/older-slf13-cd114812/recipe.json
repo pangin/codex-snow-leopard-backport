@@ -1,0 +1,146 @@
+{
+  "schema": "codex-snow-leopard-recipe-v1",
+  "recipe_id": "older-slf13-cd114812",
+  "family_id": "slf-13-f6ed1e135af2",
+  "family_signature_sha256": "f6ed1e135af2a42caeba9b3955477bf27341005f134073bba1e657ed4d900e99",
+  "canary": {
+    "ref": "rust-v0.147.0",
+    "tag_object": "3ed6f04f6bf8b7c46299d1cb1ff99c74ce21a51d",
+    "commit": "be6e8eac029b183056b7e4402879f15d2c85f61b"
+  },
+  "target": {
+    "triple": "i686-apple-darwin",
+    "minimum_macos": "10.6",
+    "rust_pin": "1.95.0",
+    "compiler_commit": "59807616e1fa2540724bfbac14d7976d7e4a3860",
+    "compiler_patch_sha256": "004520c38675abb331031901a2eb3c8934c7ea805c6289195269468079e8b850"
+  },
+  "release_rust_pins": {
+    "rust-v0.147.0": "1.95.0"
+  },
+  "patch_selection": {
+    "mio": "1.2.0",
+    "tokio": "1.52.3",
+    "serial2": "0.2.33",
+    "webbrowser": "1.0.6",
+    "aws-lc-sys": "none",
+    "coreaudio-sys": "none",
+    "mach2": "none",
+    "cpal": "none",
+    "v8": "none",
+    "realtime-webrtc": "none",
+    "source": "codex-snow-leopard-api-proxy-only-early.patch,codex-snow-leopard-rustls-auth-client-builder.patch,codex-macos-autorelease-pool-early.patch,codex-disable-code-mode-host-i686-macos.patch"
+  },
+  "scripts": [
+    {
+      "path": "scripts/build-older-cross.sh",
+      "sha256": "7f118a0b23eb2d8a43652d26fff0cf000f89ef22168759ef7c613d9275ab6348"
+    },
+    {
+      "path": "scripts/fetch-latest-deps.sh",
+      "sha256": "76387f5f1ca63a047daa9489a25e2660d7769599fdddfa778ad930e788831bd4"
+    },
+    {
+      "path": "scripts/lock-local-crates.py",
+      "sha256": "41388726035c037e94537bebdf0e7d5783ac48c15e7e909d3a42508b4ad76c3c"
+    },
+    {
+      "path": "scripts/older-toolchain.sh",
+      "sha256": "6283fc21982788b505d948862e1d61922a26929e625ab6fc5e800129f4318559"
+    },
+    {
+      "path": "scripts/patch-local-crates.py",
+      "sha256": "f40453cfa7bb45c3ce088faa312ce3f10ba97e8842b4d67a585a202161dc2d98"
+    },
+    {
+      "path": "scripts/settle-target-times.py",
+      "sha256": "d384815b30aa5c0525d42ae534af1473b75b1c70dff5c0e3bb27d07b8e2f6da5"
+    },
+    {
+      "path": "scripts/stage-older-cross.sh",
+      "sha256": "a16b95ed4fb2bcc68844c9c6ea144c73e9f2f9359007709db6e77aef263d6bbe"
+    },
+    {
+      "path": "scripts/stage-older-release.sh",
+      "sha256": "ac04c9b24277009e14952a052c2df964586c4f7f5879bd2f61bf0d3a100ce62c"
+    },
+    {
+      "path": "scripts/verify-snow-leopard-binary.sh",
+      "sha256": "23e807b4d5b7c4ce2616d962390e1413b5469e67d6d5e2445fc9509c75d3d309"
+    }
+  ],
+  "patches": [
+    {
+      "path": "compat/acl_permset_mask.c",
+      "sha256": "21bc2420441ed161e7e10257716da5c8c68f475742a173efb75c94cf763ebc8b"
+    },
+    {
+      "path": "compat/at_family.c",
+      "sha256": "b3e0e4188e8978157d6621ecbbdbc1a81586bb912102815a485dc4a9d0dc0d85"
+    },
+    {
+      "path": "compat/codex_sl_compat.h",
+      "sha256": "512744f2e0bf1d3963294e0929abefc3c5e2b9b34663bb0387fd14d4909a704d"
+    },
+    {
+      "path": "compat/getentropy.c",
+      "sha256": "a2bc84c77f677a03ce8a220f58343b67f4a214b98a3151fb13d8e86a97440bc6"
+    },
+    {
+      "path": "compat/sec_trust_ocsp.c",
+      "sha256": "5d814060fcbd172c1264ace70cf6f66b71adfa97c592f3ee49f904dc0804acde"
+    },
+    {
+      "path": "patches/latest/codex-disable-code-mode-host-i686-macos.patch",
+      "sha256": "75258ef8e6c6a5d1b0c4a1b594f1193955c46a2f0bb3c2a43aadb34e3fbbb98e"
+    },
+    {
+      "path": "patches/latest/mio-fdupfd-snow-leopard.patch",
+      "sha256": "38b5a416e3cdb099a3ce712044f07d16265ac6aef7d7bf641dc85590c55711e9"
+    },
+    {
+      "path": "patches/latest/ring-i686-apple-darwin.patch",
+      "sha256": "fd83cd858a02dd13b592e43648636de52e6099d6a23e5be337d089bf3a4f9529"
+    },
+    {
+      "path": "patches/latest/tokio-fdupfd-snow-leopard.patch",
+      "sha256": "57d548e00133d4809d1d638acba636ebbde7b89a3a14e90da8665827fc1c8655"
+    },
+    {
+      "path": "patches/latest/webbrowser/src/macos.rs",
+      "sha256": "6861a0010264db6e84144345ef30f0ddcee0ac3bb5d3c94b2784037981e768b2"
+    },
+    {
+      "path": "patches/older/codex-macos-autorelease-pool-early.patch",
+      "sha256": "9a2e152dd6f7a86e93af60f79ae434ab621e2a6a5dfbd3fc4a6e77a6ce786b61"
+    },
+    {
+      "path": "patches/older/codex-snow-leopard-api-proxy-only-early.patch",
+      "sha256": "d0cadac6d5f19f841168f0e0bc83439b0ea4df6ebad6303050914190dcb07d63"
+    },
+    {
+      "path": "patches/older/codex-snow-leopard-rustls-auth-client-builder.patch",
+      "sha256": "60976278091e6862736da34ba24f36ee587b7327bafbbc250020dc27389c1dfd"
+    },
+    {
+      "path": "patches/older/serial2-ioctl-request-width.patch",
+      "sha256": "32f551bf811683a97fd6016f5730942864a5240213d783f9e0bb2dc34875d2dd"
+    },
+    {
+      "path": "patches/older/webbrowser-open-command.rs",
+      "sha256": "8a8bb7f433969131c8408bbc9ac6dd8e26038d47e22a81608fb10ff95120e23f"
+    },
+    {
+      "path": "patches/security-framework/src/secure_transport.rs",
+      "sha256": "84782ef356adb697f810b8fa5d94e90c97f2595b8dde35ae86b682e5273677b3"
+    }
+  ],
+  "patched_packages": [
+    "mio@1.2.0",
+    "ring@0.17.14",
+    "security-framework@2.11.1",
+    "serial2@0.2.33",
+    "tokio@1.52.3",
+    "webbrowser@1.0.6"
+  ]
+}

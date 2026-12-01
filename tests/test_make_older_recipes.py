@@ -66,7 +66,8 @@ def selection(ref: str, mio: str, tokio: str, serial2: str, webbrowser: str) -> 
     return (f"mio={mio};tokio={tokio};serial2={serial2 or 'none'};"
             f"webbrowser={webbrowser or 'none'};aws-lc-sys={aws_lc_sys};"
             f"coreaudio-sys={coreaudio_sys};mach2={'0.4.3' if coreaudio_sys != 'none' else 'none'};"
-            f"v8={v8};source=none")
+            f"cpal={'0.15.3' if coreaudio_sys != 'none' else 'none'};v8={v8};"
+            f"realtime-webrtc={'cfg-rule' if ref == 'rust-v0.117.0' else 'none'};source=none")
 
 
 class MakeOlderRecipes(unittest.TestCase):
@@ -77,6 +78,7 @@ class MakeOlderRecipes(unittest.TestCase):
         for raw in (*maker.SCRIPTS, *maker.PATCH_FILES, maker.COMPILER_PATCH,
                     *(raw for group in maker.CRATE_INPUTS.values() for raw in group),
                     *(raw for group in maker.CRATE_SCRIPTS.values() for raw in group),
+                    *(raw for group in maker.RULE_SCRIPTS.values() for raw in group),
                     "patches/older/proxy-early.patch", "patches/latest/auth.patch",
                     "scripts/stage-family-02-cross.sh", "scripts/build-family-cross.sh",
                     "scripts/build-latest-release.sh", "scripts/stage-latest-release.sh"):
@@ -216,19 +218,23 @@ class MakeOlderRecipes(unittest.TestCase):
                 self.assertEqual(bool(set(files) & pinned), replaced, (recipe["canary_ref"], crate))
             self.assertEqual("scripts/stub-v8-for-code-mode.py" in scripts,
                              any(package.startswith("v8@") for package in recipe["patched_packages"]))
+            # A rule's script is pinned by the recipes whose releases it is applied to.
+            self.assertEqual("scripts/exclude-x86-from-macos-cfg.py" in scripts,
+                             manifest["patch_selection"]["realtime-webrtc"] == "cfg-rule")
             # Built with the track's compiler, whatever each release pins.
             self.assertEqual(manifest["target"]["rust_pin"], "1.95.0")
             self.assertEqual(manifest["target"]["compiler_commit"], maker.COMPILER_COMMIT)
         with_v8, with_aws_lc, newest, _, _, oldest = self.older()
         self.assertEqual(
             with_aws_lc["patched_packages"],
-            ["aws-lc-sys@0.37.0", "coreaudio-sys@0.2.17", "mach2@0.4.3", "mio@1.1.1", "ring@0.17.14",
-             "security-framework@2.11.1", "serial2@0.2.33", "tokio@1.49.0", "webbrowser@1.0.6"],
+            ["aws-lc-sys@0.37.0", "coreaudio-sys@0.2.17", "cpal@0.15.3", "mach2@0.4.3", "mio@1.1.1",
+             "ring@0.17.14", "security-framework@2.11.1", "serial2@0.2.33", "tokio@1.49.0",
+             "webbrowser@1.0.6"],
         )
         # The stand-in for V8 is one more crate the recipe replaces.
         self.assertEqual(
             with_v8["patched_packages"],
-            ["coreaudio-sys@0.2.17", "mach2@0.4.3", "mio@1.1.1", "ring@0.17.14",
+            ["coreaudio-sys@0.2.17", "cpal@0.15.3", "mach2@0.4.3", "mio@1.1.1", "ring@0.17.14",
              "security-framework@2.11.1", "serial2@0.2.33", "tokio@1.49.0", "v8@146.4.0",
              "webbrowser@1.0.6"],
         )
