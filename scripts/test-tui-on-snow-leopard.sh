@@ -7,7 +7,8 @@
 # pseudo-terminal with an isolated home and checks that the first screen of
 # a signed-out Codex appears, that the process is still there a while later,
 # and that it leaves when asked. The first screen is the sign-in menu; the
-# earliest releases show a notice to run `codex login` first instead.
+# earliest releases show a notice to run `codex login` first instead, and a
+# few after them ask on a plain line whether to log in with ChatGPT.
 #
 # Where the screen offers "Sign in with Device Code" it also takes that path
 # as far as it goes without an account: Codex asks the sign-in service for a
@@ -165,6 +166,7 @@ while [ "$waited" -lt "$start_limit" ]; do
     words=$(screen_text | tr '\n' ' ')
     case "$words" in
         *"Sign in with ChatGPT"*) first_screen=sign-in ;;
+        *"Login with your ChatGPT account?"*) first_screen=login-prompt ;;
         *) if printf '%s\n' "$words" | grep -E -q 'Login +using +.codex +login.'; then
                first_screen=login-required
            fi ;;
@@ -225,15 +227,24 @@ if screen_text | tr '\n' ' ' | grep -E -q '2\. +Sign in with Device Code'; then
     fi
 fi
 
-printf '\003' >&3 2>/dev/null || true
-sleep 1
-printf '\003' >&3 2>/dev/null || true
+# Releases differ in how often they want to be asked: one Ctrl-C may only
+# close the sign-in menu or arm "Ctrl+C again to quit". Ask once a second
+# until the process has gone.
 left=
 waited=0
 while [ "$waited" -lt "$exit_limit" ]; do
     if ! kill -0 "$session_pid" >/dev/null 2>&1; then
         left=$waited
         break
+    fi
+    if [ "$first_screen" = login-prompt ]; then
+        # A question on a plain line, read as a line: Ctrl-C is only echoed
+        # there. Declining it is how one leaves.
+        if [ "$waited" -eq 0 ]; then
+            printf 'n\n' >&3 2>/dev/null || true
+        fi
+    else
+        printf '\003' >&3 2>/dev/null || true
     fi
     if [ "$first_screen" = login-required ] && [ "$waited" -eq 5 ]; then
         # The notice of the earliest releases is left with q.

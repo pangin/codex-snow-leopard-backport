@@ -100,15 +100,23 @@ class DeviceChecks(unittest.TestCase):
         # back, and Ctrl-C twice. Enter never follows anything but that one
         # move down, so the entry that opens a browser is never chosen.
         keys = [line.strip().split("'")[1] for line in check.splitlines()
-                if "printf '" in line and ">&3" in line and "printf 'q'" not in line]
+                if "printf '" in line and ">&3" in line and "printf 'q'" not in line
+                and "printf 'n" not in line]
         # Besides keys, it answers the terminal's own question about the
         # cursor position, which is not a key anybody presses.
         self.assertEqual(keys.count("\\033[1;1R"), 1)
         keys.remove("\\033[1;1R")
-        self.assertEqual(keys, ["\\033[B", "\\r", "\\033", "\\003", "\\003"])
+        self.assertEqual(keys, ["\\033[B", "\\r", "\\033", "\\003"])
+        # Ctrl-C is repeated until the process has gone: one may only close
+        # a menu or arm "press again to quit".
+        self.assertIn("while [ \"$waited\" -lt \"$exit_limit\" ]; do", check)
+        for screen in ("sign-in", "login-prompt", "login-required"):
+            self.assertIn(f"first_screen={screen}", check)
         # The notice of the earliest releases is left with q, sent only there.
         self.assertIn('if [ "$first_screen" = login-required ] && [ "$waited" -eq 5 ]; then', check)
         self.assertEqual(check.count("printf 'q' >&3"), 1)
+        # The plain-line question of a few early releases is declined, once.
+        self.assertEqual(check.count("printf 'n\\n' >&3"), 1)
         self.assertIn("'> *2" + chr(92) + ". +Sign in with Device Code'", check)
         self.assertIn("tui_device_code=$device_code", check)
 
