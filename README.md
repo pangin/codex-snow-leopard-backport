@@ -21,6 +21,8 @@ The official repository has 1,549 `rust-v*` tags as of 2026-11-30; 187 of them a
 
 From 0.117 to 0.146 there is no separate helper to leave out: the CLI itself links V8 through `codex-code-mode`. For those releases the kit removes the code that drives the engine and replaces the `v8` crate by a stand-in (see the older track below); running a code-mode cell then reports `code mode is unavailable in this build`. Releases before 0.117 have no code mode, and their builds record `not-in-this-release` for the helper.
 
+**Sandboxed commands do not run on 10.6.** Codex runs the commands of a session under `sandbox-exec` with a Seatbelt profile written for current macOS, and 10.6 refuses that profile at its first newer form (`unbound variable: same-sandbox`). On the Mac, `codex sandbox /bin/echo hello` fails that way before the command starts. The kit does not change the profile, so this holds for every release: a session can run commands only in a mode without the OS sandbox (`--sandbox danger-full-access`), which gives up that protection and is the owner's decision. `tests/seatbelt-forms-probe.sh` lists what the 10.6 profile language accepts. It is enough for a closed profile with writable folders and no network, so a profile for 10.6 can be written; it has not been.
+
 ## What the kit changes
 
 - `toolchains/rust-<version>-snow-leopard.patch` builds a Rust compiler and standard library with a 10.6 deployment target, a Core Duo (`yonah`) baseline, no native thread-local storage, and `std::fs` fallbacks. Patches exist for Rust 1.95.0 and 1.99.1, the two releases that Codex 0.149 to 0.172 pin.
@@ -31,6 +33,8 @@ From 0.117 to 0.146 there is no separate helper to leave out: the CLI itself lin
   - Child processes: 10.6 has no `posix_spawn_file_actions_addchdir_np`, so the native launcher reports "unsupported" and Codex uses its existing fallback (`codex-snow-leopard-api*.patch`, four layouts). The same patches keep the system proxy lookup off two CFNetwork constants that 10.6 lacks.
   - Sign-in: the `webbrowser` crate calls an `NSWorkspace` selector that does not exist on 10.6 and aborts; the local copy uses `/usr/bin/open`. The auth client uses Rustls, and the entry point runs inside an autorelease pool (`codex-macos-autorelease-pool*.patch`, five layouts).
   - User verification binds LocalAuthentication, which has no 32-bit form. From 0.164 the kit narrows the crate's `target_os = "macos"` predicates to exclude x86 (`scripts/exclude-x86-from-macos-cfg.py`, or the equivalent reviewed patch for 0.171 and later); earlier releases use a feature gate.
+  - Terminal UI: from 0.156 the TUI asks macOS three things when it starts, through AppKit and Foundation: whether motion should be reduced, whether VoiceOver is on, and how the clock is written. The first two use selectors that arrived in 10.12 and 10.13. On 10.6 sending them raises an Objective-C exception that nothing catches, and `codex` ends before it has drawn anything. Each of the three files has a fallback for platforms it cannot ask; `scripts/exclude-x86-from-macos-files.py` narrows those files' `target_os = "macos"` predicates so that 32-bit macOS takes it, and the rest of the crate keeps its macOS code. A selector that 10.6 lacks is found by neither the compiler nor the linker, only by the Mac, so the staging also refuses every place in the workspace that speaks Objective-C and has not been read for 10.6.
+  - Wakeups: mio 1.2.4, which Codex locks from 0.167, wakes the thread that polls for I/O by adding a one-shot `EVFILT_USER` event with `NOTE_TRIGGER` set in the same change. 10.6 does not trigger in the change that adds the event: one wake only creates it, the next triggers it, its delivery removes it, and every other wake is lost. A Tokio runtime then stalls whenever the lost wake was the only one, most visibly at exit, where the worker parked on the driver is woken exactly once (`codex completion bash` printed everything on the Mac and never returned). `mio-wake-twice-snow-leopard.patch` sends the change twice in one `kevent()` call. `tests/kqueue-wake-probe.c` measures it on the device: the published form loses two of four wakes, the doubled change and the set-up form of mio up to 1.2.0 lose none in 50,000 from one, two or four threads. The staging knows mio 1.2.0 and 1.2.4 and refuses any other version until its waker has been read.
   - `ring`, `mio`, `tokio`, `serial2`, `security-framework` and `webbrowser` are replaced by patched local copies of exactly the versions the release locks.
 - `patches/older/` and `scripts/stage-older-cross.sh` make the same changes for the releases before 0.149, whose manifests and sources are arranged in too many ways for context patches. Nothing there depends on a manifest layout:
   - The replaced crates are copied from the downloaded registry at exactly the locked version, after each archive was checked against the checksum in the release's own `Cargo.lock`, and patched in place. `scripts/patch-local-crates.py` adds their `[patch.crates-io]` entries and proves that the manifest changed in no other way.
@@ -79,7 +83,7 @@ Run a long build from a copy of the kit, not from a checkout you are editing.
 
 `scripts/verify-snow-leopard-binary.sh` checks a binary without the Mac: i386 Mach-O, minimum OS 10.6, only libraries the 10.6 SDK has, and none of a list of symbols that 10.6 lacks.
 
-`scripts/run-device-checks.sh` runs the real checks from the Windows builder through PuTTY. It never authenticates: the owner opens a PuTTY window with connection sharing and logs in, and the script reuses that session.
+`scripts/run-device-checks.sh` runs the real checks from the Windows builder through PuTTY. It never authenticates: the owner opens a PuTTY window with connection sharing and logs in, and the script reuses that session. A reused session does no key exchange of its own, so the pinned fingerprint is compared with the key PuTTY has cached for the host (`scripts/putty-cached-hostkey.py`) and with the host keys the machine itself holds, before anything is sent.
 
 ```sh
 CODEX_SL_DEVICE=user@mac CODEX_SL_DEVICE_HOSTKEY=SHA256:... \
@@ -88,9 +92,15 @@ CODEX_SL_DEVICE=user@mac CODEX_SL_DEVICE_HOSTKEY=SHA256:... \
 
 It copies the candidate to `~/codex-candidates/<version>-<digest>/` and runs, with isolated homes that never touch `~/.codex`:
 
+- the probes named in `CODEX_SL_PROBES`, built by `scripts/build-device-probes.sh`: the compatibility entry points of `compat/` and the kqueue wake forms;
 - `smoke-test-on-snow-leopard.sh`: `--version` and `--help`, with loader and CPU faults classified;
-- `test-login-on-snow-leopard.sh`: a clean `login status`, an API-key login stored in a file, the browser sign-in waiting for its local callback (this opens the default browser once), and device authorisation reaching its polling state against the real service. It never completes a sign-in: signing in to an account is the owner's step;
-- `test-completion-on-snow-leopard.sh`: shell completion output.
+- `test-tui-on-snow-leopard.sh`: the terminal UI itself, in a pseudo-terminal. The sign-in screen of a signed-out Codex has to appear and stay, its device-code entry has to obtain a one-time code from the real service and show it with its link, Escape has to lead back, and Ctrl-C has to end the process. Nothing else starts the UI: `--version`, `--help`, the login subcommands and `completion` all return before it exists, which is how a build whose UI died at its first AppKit call passed every other check;
+- `test-login-on-snow-leopard.sh`: a clean `login status`, an API-key login stored in a file, the browser sign-in waiting for its local callback (this opens the default browser once), and device authorisation reaching its polling state against the real service;
+- `test-completion-on-snow-leopard.sh`: shell completion output, and that the process exits afterwards (it is given two minutes).
+
+No check completes a sign-in: nobody uses the one-time codes, and signing in to an account is the owner's step. What each check printed stays on the Mac under the candidate's `logs/`; the builder keeps a redacted copy and the digest the Mac computed for each file.
+
+`scripts/automation/record-physical-canary.py` turns such a run and the ledger row of the build into release-state records and a physical receipt. It writes nothing unless the ledger, the archived binary, the file the Mac checked, the machine and every check agree. `import-physical-canary-gates.py` makes the receipt of a recipe's canary that recipe's gate.
 
 With `--install DIR`, and only after every check passed, it copies the currently installed binary back to `DIR`, compares digests, switches `~/.local/bin/codex` to the candidate with `install-on-snow-leopard.sh`, and confirms from a new login shell that `codex` is the candidate. Earlier versions stay on the Mac beside it; settings, credentials and history are not touched.
 

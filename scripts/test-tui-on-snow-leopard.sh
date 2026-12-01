@@ -1,0 +1,229 @@
+#!/bin/sh
+# Start the terminal UI of a candidate on the Mac and leave it again.
+#
+# `codex` without arguments is what its owner actually runs, and none of the
+# other device checks starts it: --version, --help, the login subcommands and
+# `completion` all return before the UI exists. This runs the binary in a
+# pseudo-terminal with an isolated home and checks that the first screen of
+# a signed-out Codex appears (its sign-in choices), that the process is still
+# there a while later, and that Ctrl-C ends it.
+#
+# Where the screen offers "Sign in with Device Code" it also takes that path
+# as far as it goes without an account: Codex asks the sign-in service for a
+# one-time code and shows it with a link; Escape goes back. Nobody uses the
+# code, no browser is opened, and the "Sign in with ChatGPT" entry is never
+# chosen.
+#
+# The terminal output never leaves the Mac. What is printed, on failure, are
+# the words that were on screen with links and codes removed.
+set -eu
+
+if [ "$#" -ne 1 ]; then
+    echo "usage: $0 /path/to/codex" >&2
+    exit 2
+fi
+
+binary=$1
+tmp_base=${TMPDIR:-/tmp}
+start_limit=${CODEX_SL_TUI_START_LIMIT:-90}
+code_limit=${CODEX_SL_TUI_CODE_LIMIT:-120}
+exit_limit=${CODEX_SL_TUI_EXIT_LIMIT:-30}
+umask 077
+root=$(mktemp -d "$tmp_base/codex-sl-tui.XXXXXX") || exit 70
+capture="$root/typescript"
+session_pid=
+
+cleanup() {
+    exec 3>&- 2>/dev/null || true
+    if [ -n "$session_pid" ] && kill -0 "$session_pid" >/dev/null 2>&1; then
+        pkill -KILL -f "$binary" >/dev/null 2>&1 || true
+        kill -KILL "$session_pid" >/dev/null 2>&1 || true
+        wait "$session_pid" >/dev/null 2>&1 || true
+    fi
+    case "$root" in
+        "$tmp_base"/codex-sl-tui.*) rm -rf -- "$root" ;;
+        *) echo "refusing to remove unexpected test path: $root" >&2 ;;
+    esac
+}
+trap cleanup 0 1 2 15
+# A key sent to a session that has just ended must not end this script.
+trap '' PIPE
+
+if [ ! -x "$binary" ]; then
+    echo "not executable: $binary" >&2
+    exit 1
+fi
+case "$binary" in
+    /*) ;;
+    *) binary=$(cd "$(dirname "$binary")" && pwd -P)/$(basename "$binary") ;;
+esac
+
+# What is on screen, as text: cursor moves become line breaks and every
+# other control sequence is dropped.
+screen_text() {
+    # With an argument: only what was written after that many bytes.
+    tail -c +"$((${1:-0} + 1))" "$capture" 2>/dev/null | perl -pe '
+        s/\e\[[0-9]*;[0-9]*[Hf]/\n/g;
+        s/\e\[[0-9]*[ABCDEFGd]/ /g;
+        s/\e\[[0-9;?<>=]*[ -\/]*[@-~]//g;
+        s/\e\][^\a\e]*(\a|\e\\)//g;
+        s/\e[PX^_][^\e]*\e\\//g;
+        s/\e[()][0-9A-Za-z]//g;
+        s/\e[=>78cDEHMNOZ]//g;
+        s/[\x00-\x08\x0b-\x1f\x7f]//g;
+    ' 2>/dev/null || true
+}
+
+capture_bytes() {
+    wc -c <"$capture" | tr -d ' '
+}
+
+# Wait until what was written after MARK matches PATTERN. 0: seen, 1: the
+# time ran out, 2: the session ended.
+wait_for_text() {
+    wait_mark=$1
+    wait_pattern=$2
+    wait_limit=$3
+    wait_seconds=0
+    while [ "$wait_seconds" -lt "$wait_limit" ]; do
+        if screen_text "$wait_mark" | tr '\n' ' ' | grep -E -q "$wait_pattern"; then
+            return 0
+        fi
+        if ! kill -0 "$session_pid" >/dev/null 2>&1; then
+            return 2
+        fi
+        sleep 1
+        wait_seconds=$((wait_seconds + 1))
+    done
+    return 1
+}
+
+runtime_faults() {
+    grep -a -c -E \
+        'panicked at|__NSAutoreleaseNoPool|unrecognized selector|Terminating app|uncaught exception|dyld:|Library not loaded|Symbol not found|Illegal instruction|Bus error|Segmentation fault' \
+        "$capture" 2>/dev/null || true
+}
+
+fail() {
+    echo "$1" >&2
+    echo "runtime_fault_lines=$(runtime_faults)" >&2
+    echo "--- words on screen" >&2
+    screen_text |
+        sed -E -e 's#https?://[^[:space:]]+#<URL_REDACTED>#g' \
+            -e 's#[A-Z0-9]{4}-[A-Z0-9]{4,5}#<CODE_REDACTED>#g' \
+            -e 's#0x[0-9a-f]+#0x…#g' |
+        grep -E '[A-Za-z]{3,}' | sed 's/[[:space:]][[:space:]]*/ /g' | awk '!seen[$0]++' |
+        cut -c1-160 | tail -n 40 >&2
+    exit 1
+}
+
+mkdir -m 700 "$root/home" "$root/home/.codex" "$root/work"
+mkfifo "$root/keys"
+cd "$root/work"
+# script gives Codex a terminal of its own; the keys it reads come from the
+# pipe below, so nothing here depends on the terminal this check runs in.
+env -i \
+    PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+    HOME="$root/home" \
+    CODEX_HOME="$root/home/.codex" \
+    TMPDIR="$tmp_base" \
+    TERM=xterm-256color \
+    LANG=en_US.UTF-8 \
+    LC_ALL=en_US.UTF-8 \
+    script -q "$capture" sh -c 'stty rows 40 cols 120; exec "$0"' "$binary" \
+    <"$root/keys" >/dev/null 2>&1 &
+session_pid=$!
+exec 3>"$root/keys"
+
+started=
+waited=0
+while [ "$waited" -lt "$start_limit" ]; do
+    if screen_text | grep -q 'Sign in with ChatGPT'; then
+        started=$waited
+        break
+    fi
+    if ! kill -0 "$session_pid" >/dev/null 2>&1; then
+        wait "$session_pid" >/dev/null 2>&1 || true
+        session_pid=
+        fail "the terminal UI ended while it was starting"
+    fi
+    sleep 1
+    waited=$((waited + 1))
+done
+if [ -z "$started" ]; then
+    fail "the terminal UI did not show its sign-in screen within $start_limit seconds"
+fi
+
+# It has to stay: a UI that draws one frame and dies is not a UI.
+sleep 5
+if ! kill -0 "$session_pid" >/dev/null 2>&1; then
+    wait "$session_pid" >/dev/null 2>&1 || true
+    session_pid=
+    fail "the terminal UI showed its first screen and then ended by itself"
+fi
+
+device_code=not-offered
+code_seconds=
+if screen_text | tr '\n' ' ' | grep -E -q '2\. +Sign in with Device Code'; then
+    mark=$(capture_bytes)
+    printf '\033[B' >&3 2>/dev/null || true
+    status=0
+    wait_for_text "$mark" '> *2\. +Sign in with Device Code' 15 || status=$?
+    if [ "$status" -ne 0 ]; then
+        fail "the sign-in screen did not move to its device-code entry"
+    fi
+    mark=$(capture_bytes)
+    printf '\r' >&3 2>/dev/null || true
+    status=0
+    wait_for_text "$mark" 'Open this link.*one-time +code' "$code_limit" || status=$?
+    code_seconds=$wait_seconds
+    if [ "$status" -eq 2 ]; then
+        wait "$session_pid" >/dev/null 2>&1 || true
+        session_pid=
+        fail "the terminal UI ended while it was asking for a device code"
+    elif [ "$status" -ne 0 ]; then
+        fail "the terminal UI did not show a device code within $code_limit seconds"
+    fi
+    device_code=shown
+    mark=$(capture_bytes)
+    printf '\033' >&3 2>/dev/null || true
+    status=0
+    wait_for_text "$mark" 'Press enter to continue' 20 || status=$?
+    if [ "$status" -ne 0 ]; then
+        fail "Escape did not lead back from the device-code screen to the sign-in choices"
+    fi
+fi
+
+printf '\003' >&3 2>/dev/null || true
+sleep 1
+printf '\003' >&3 2>/dev/null || true
+left=
+waited=0
+while [ "$waited" -lt "$exit_limit" ]; do
+    if ! kill -0 "$session_pid" >/dev/null 2>&1; then
+        left=$waited
+        break
+    fi
+    sleep 1
+    waited=$((waited + 1))
+done
+if [ -z "$left" ]; then
+    fail "the terminal UI did not leave within $exit_limit seconds of Ctrl-C"
+fi
+wait "$session_pid" >/dev/null 2>&1 || true
+session_pid=
+
+faults=$(runtime_faults)
+if [ "$faults" != 0 ]; then
+    fail "the terminal UI printed $faults line(s) of runtime faults"
+fi
+
+echo "tui_first_screen=sign-in"
+echo "tui_start_seconds=$started"
+echo "tui_device_code=$device_code"
+if [ -n "$code_seconds" ]; then
+    echo "tui_device_code_seconds=$code_seconds"
+fi
+echo "tui_exit_seconds=$left"
+echo "tui_output_bytes=$(wc -c <"$capture" | tr -d ' ')"
+echo "test-tui-on-snow-leopard: PASS"

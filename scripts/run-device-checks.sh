@@ -133,6 +133,7 @@ remote_dir="codex-candidates/$version-${sha:0:12}"
 remote "mkdir -p '$remote_dir' && chmod 700 codex-candidates '$remote_dir'"
 upload "$remote_dir" "$candidate" \
     "$script_root/scripts/smoke-test-on-snow-leopard.sh" \
+    "$script_root/scripts/test-tui-on-snow-leopard.sh" \
     "$script_root/scripts/test-login-on-snow-leopard.sh" \
     "$script_root/scripts/test-completion-on-snow-leopard.sh" \
     "$script_root/scripts/install-on-snow-leopard.sh"
@@ -194,6 +195,8 @@ for probe in "${probes[@]}"; do
     run_check "probe-$probe_name" "chmod 700 '$remote_dir/$probe_name' && '$remote_dir/$probe_name'"
 done
 run_check smoke "sh '$remote_dir/smoke-test-on-snow-leopard.sh' '$remote_binary' '$version'"
+# The terminal UI itself, in a pseudo-terminal: nothing else starts it.
+run_check tui "sh '$remote_dir/test-tui-on-snow-leopard.sh' '$remote_binary'"
 # Opens the default browser once on the Mac and contacts the sign-in service;
 # it never completes a sign-in.
 run_check login "sh '$remote_dir/test-login-on-snow-leopard.sh' '$remote_binary' '$version'"

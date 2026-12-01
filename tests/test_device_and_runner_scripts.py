@@ -79,7 +79,31 @@ class DeviceChecks(unittest.TestCase):
         self.assertIn('>> "$log_dir/results.tsv"', script)
         # The digests are taken after the last check has run.
         self.assertLess(script.index("run_check completion"), script.index("remote-logs.tsv"))
-        self.assertLess(script.index("remote-logs.tsv"), script.index('if [[ "$failures" -ne 0 ]]; then'))
+
+    def test_the_terminal_ui_itself_is_started_on_the_mac(self) -> None:
+        script = code(DEVICE)
+        # Uploaded with the candidate and run after the smoke check, before
+        # anything is installed.
+        self.assertIn('"$script_root/scripts/test-tui-on-snow-leopard.sh"', script)
+        smoke = script.index("run_check smoke")
+        tui = script.index("run_check tui \"sh '$remote_dir/test-tui-on-snow-leopard.sh' '$remote_binary'\"")
+        self.assertLess(smoke, tui)
+        self.assertLess(tui, script.index('if [[ "$failures" -ne 0 ]]; then'))
+        check = (ROOT / "scripts" / "test-tui-on-snow-leopard.sh").read_text(encoding="utf-8")
+        # Its own home, its own terminal, nothing selected on the sign-in screen.
+        for expected in ('HOME="$root/home"', 'CODEX_HOME="$root/home/.codex"', "script -q",
+                         "Sign in with ChatGPT", "unrecognized selector", "__NSAutoreleaseNoPool",
+                         "test-tui-on-snow-leopard: PASS"):
+            self.assertIn(expected, check)
+        self.assertNotIn("$HOME/.codex", check)
+        # The only keys it sends: down to the device-code entry, Enter, Escape
+        # back, and Ctrl-C twice. Enter never follows anything but that one
+        # move down, so the entry that opens a browser is never chosen.
+        keys = [line.strip().split("'")[1] for line in check.splitlines()
+                if "printf '" in line and ">&3" in line]
+        self.assertEqual(keys, ["\\033[B", "\\r", "\\033", "\\003", "\\003"])
+        self.assertIn("'> *2" + chr(92) + ". +Sign in with Device Code'", check)
+        self.assertIn("tui_device_code=$device_code", check)
 
     def test_logs_kept_on_this_machine_are_redacted(self) -> None:
         script = code(DEVICE)

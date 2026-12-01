@@ -36,7 +36,7 @@ DEFAULT_REPO_ROOT = SCRIPT_DIR.parents[1]
 REF_RE = re.compile(r"rust-v([0-9]+\.[0-9]+\.[0-9]+)\Z")
 SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
 # The checks a receipt is built from. Others that ran must have passed too.
-REQUIRED_CHECKS = ("smoke", "completion")
+REQUIRED_CHECKS = ("smoke", "tui", "completion")
 VIRTUAL_HARDWARE = re.compile(r"vmware|virtualbox|parallels|qemu|kvm|xen|hyper-v", re.I)
 VERIFICATION_METHOD = (
     "owner's PuTTY session to the host whose key has the pinned fingerprint "
@@ -181,6 +181,7 @@ def facts(device: dict[str, Any], version: str) -> dict[str, Any]:
     directory = device["directory"]
     smoke = read_text(directory / "smoke.log")
     completion = read_text(directory / "completion.log")
+    tui = read_text(directory / "tui.log")
     reported = re.search(r"^(codex-cli \S+)\s*$", smoke, re.M)
     help_bytes = re.search(r"^help_bytes=([0-9]+)\s*$", smoke, re.M)
     completion_bytes = re.search(r"^completion_bytes=([0-9]+)\s*$", completion, re.M)
@@ -190,10 +191,16 @@ def facts(device: dict[str, Any], version: str) -> dict[str, Any]:
         raise RecordError("the smoke log does not show a passed help check")
     if completion_bytes is None or int(completion_bytes.group(1)) <= 0 or "functional-probe:PASS" not in completion:
         raise RecordError("the completion log does not show a passed functional probe")
+    if "tui_first_screen=sign-in" not in tui or "test-tui-on-snow-leopard: PASS" not in tui:
+        raise RecordError("the tui log does not show the terminal UI starting and leaving")
     result: dict[str, Any] = {
         "version_output": reported.group(1),
         "help_bytes": int(help_bytes.group(1)),
         "completion_bytes": int(completion_bytes.group(1)),
+        "tui": dict(
+            line.split("=", 1) for line in tui.splitlines()
+            if line.startswith(("tui_first_screen=", "tui_start_seconds=", "tui_exit_seconds="))
+        ),
     }
     if "login" in device["results"]:
         login = read_text(directory / "login.log")
@@ -204,7 +211,8 @@ def facts(device: dict[str, Any], version: str) -> dict[str, Any]:
             if line.startswith(("api_key_file_mode=", "browser_oauth=", "device_auth="))
         )
     result["other_checks"] = sorted(
-        check for check in device["results"] if check not in ("smoke", "completion", "login")
+        check for check in device["results"]
+        if check not in ("smoke", "tui", "completion", "login")
     )
     return result
 
@@ -289,6 +297,7 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
     }
     local_log = [str(args.build_log)]
     functional = (
+        "terminal UI started in a pseudo-terminal, showed its sign-in screen and left on Ctrl-C; "
         f"isolated bash completion generation ({seen['completion_bytes']} bytes, marker present), "
         "process exited"
     )
@@ -332,6 +341,7 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
          "artifact_evidence": remote_binary,
          "details": {"runtime_host": host,
                      "functional_status": {"success": True, "exit_code": 0, "probe": functional},
+                     "terminal_ui": seen["tui"],
                      "sign_in_checks": seen.get("login", {}),
                      "other_checks_passed": seen["other_checks"]}},
         {"stage": "complete", "message": "built, statically verified and run on the physical Mac",

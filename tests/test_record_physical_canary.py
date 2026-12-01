@@ -139,13 +139,16 @@ class RecordPhysicalCanary(unittest.TestCase):
         (self.device / "device.txt").write_text(
             "".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8"
         )
-        results = results or {"probe-compat-runtime-probe": 0, "smoke": 0, "login": 0, "completion": 0}
+        results = results or {"probe-compat-runtime-probe": 0, "smoke": 0, "tui": 0, "login": 0,
+                              "completion": 0}
         (self.device / "results.tsv").write_text(
             "".join(f"{check}\t{status}\n" for check, status in results.items()), encoding="utf-8"
         )
         logs = {
             "probe-compat-runtime-probe": "compat-runtime-probe: PASS\n",
             "smoke": "codex-cli 0.172.0\nhelp_bytes=6135\nsmoke-test-on-snow-leopard: PASS\n",
+            "tui": ("tui_first_screen=sign-in\ntui_start_seconds=2\ntui_exit_seconds=0\n"
+                    "tui_output_bytes=45873\ntest-tui-on-snow-leopard: PASS\n"),
             "login": ("version=0.172.0\napi_key_file_mode=600\nbrowser_oauth=callback_waiting\n"
                       "device_auth=polling\ntest-login-on-snow-leopard: PASS\n"),
             "completion": ("completion_shell=bash\ncompletion_seconds=4\ncompletion_bytes=245321\n"
@@ -199,8 +202,9 @@ class RecordPhysicalCanary(unittest.TestCase):
         # the others for the functional stage.
         self.assertEqual(
             sorted(log["path"].rsplit("/", 1)[-1] for log in stages["functional"]["logs"]),
-            ["completion.log", "login.log", "probe-compat-runtime-probe.log"],
+            ["completion.log", "login.log", "probe-compat-runtime-probe.log", "tui.log"],
         )
+        self.assertEqual(stages["functional"]["details"]["terminal_ui"]["tui_first_screen"], "sign-in")
 
         imported = importer.import_gates(
             repo_root=self.repo, registry_path=self.registry, gates_path=self.gates,
@@ -235,8 +239,12 @@ class RecordPhysicalCanary(unittest.TestCase):
             "the Mac checked another file": lambda: self.write_device(
                 identity={"candidate_sha256": "e" * 64}),
             "device checks failed: completion": lambda: self.write_device(
-                results={"smoke": 0, "login": 0, "completion": 1}),
-            "the completion check did not run": lambda: self.write_device(results={"smoke": 0}),
+                results={"smoke": 0, "tui": 0, "login": 0, "completion": 1}),
+            "the completion check did not run": lambda: self.write_device(
+                results={"smoke": 0, "tui": 0}),
+            # A release whose terminal UI was never started is not complete.
+            "the tui check did not run": lambda: self.write_device(
+                results={"smoke": 0, "login": 0, "completion": 0}),
             "did not run on 32-bit Mac OS X 10.6.8": lambda: self.write_device(
                 identity={"os_version": "10.7.5"}),
             "not physical hardware": lambda: self.write_device(
@@ -261,14 +269,19 @@ class RecordPhysicalCanary(unittest.TestCase):
                 self.assertEqual(sorted(self.stages()), ["inventoried"])
 
     def test_a_log_that_does_not_show_the_pass_is_not_taken_on_trust(self) -> None:
-        self.write_device()
-        (self.device / "completion.log").write_text(
-            "completion bash did not exit within 120 seconds; it had written 245321 bytes\n",
-            encoding="utf-8",
-        )
-        result = self.run_tool()
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("does not show a passed functional probe", result.stderr)
+        cases = {
+            "completion": ("completion bash did not exit within 120 seconds; it had written 245321 bytes\n",
+                           "does not show a passed functional probe"),
+            "tui": ("the terminal UI ended while it was starting\n",
+                    "does not show the terminal UI starting and leaving"),
+        }
+        for check, (log, message) in cases.items():
+            with self.subTest(check=check):
+                self.write_device()
+                (self.device / f"{check}.log").write_text(log, encoding="utf-8")
+                result = self.run_tool()
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(message, result.stderr)
 
 
 if __name__ == "__main__":
