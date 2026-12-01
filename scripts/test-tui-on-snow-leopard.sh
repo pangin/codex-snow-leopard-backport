@@ -32,8 +32,13 @@ umask 077
 root=$(mktemp -d "$tmp_base/codex-sl-tui.XXXXXX") || exit 70
 capture="$root/typescript"
 session_pid=
+responder_pid=
 
 cleanup() {
+    if [ -n "$responder_pid" ]; then
+        kill -KILL "$responder_pid" >/dev/null 2>&1 || true
+        wait "$responder_pid" >/dev/null 2>&1 || true
+    fi
     exec 3>&- 2>/dev/null || true
     if [ -n "$session_pid" ] && kill -0 "$session_pid" >/dev/null 2>&1; then
         pkill -KILL -f "$binary" >/dev/null 2>&1 || true
@@ -122,6 +127,7 @@ mkfifo "$root/keys"
 cd "$root/work"
 # script gives Codex a terminal of its own; the keys it reads come from the
 # pipe below, so nothing here depends on the terminal this check runs in.
+# -t 0 writes the capture as output arrives instead of every thirty seconds.
 env -i \
     PATH=/usr/bin:/bin:/usr/sbin:/sbin \
     HOME="$root/home" \
@@ -130,10 +136,26 @@ env -i \
     TERM=xterm-256color \
     LANG=en_US.UTF-8 \
     LC_ALL=en_US.UTF-8 \
-    script -q "$capture" sh -c 'stty rows 40 cols 120; exec "$0"' "$binary" \
+    script -q -t 0 "$capture" sh -c 'stty rows 40 cols 120; exec "$0"' "$binary" \
     <"$root/keys" >/dev/null 2>&1 &
 session_pid=$!
 exec 3>"$root/keys"
+
+# A terminal answers when it is asked where the cursor is, and older
+# releases give up at startup when nothing does. Answer each such question
+# once, the way a terminal with the cursor at the top left would.
+(
+    answered=0
+    while kill -0 "$session_pid" >/dev/null 2>&1; do
+        asked=$(perl -0777 -ne 'print scalar(() = /\e\[6n/g)' "$capture" 2>/dev/null || echo 0)
+        while [ "$answered" -lt "${asked:-0}" ]; do
+            printf '\033[1;1R' >&3 2>/dev/null || true
+            answered=$((answered + 1))
+        done
+        sleep 0.2
+    done
+) &
+responder_pid=$!
 
 started=
 waited=0

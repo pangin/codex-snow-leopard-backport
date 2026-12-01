@@ -101,6 +101,10 @@ class DeviceChecks(unittest.TestCase):
         # move down, so the entry that opens a browser is never chosen.
         keys = [line.strip().split("'")[1] for line in check.splitlines()
                 if "printf '" in line and ">&3" in line]
+        # Besides keys, it answers the terminal's own question about the
+        # cursor position, which is not a key anybody presses.
+        self.assertEqual(keys.count("\\033[1;1R"), 1)
+        keys.remove("\\033[1;1R")
         self.assertEqual(keys, ["\\033[B", "\\r", "\\033", "\\003", "\\003"])
         self.assertIn("'> *2" + chr(92) + ". +Sign in with Device Code'", check)
         self.assertIn("tui_device_code=$device_code", check)
