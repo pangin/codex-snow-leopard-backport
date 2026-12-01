@@ -36,6 +36,11 @@ _RULE_SPEC = importlib.util.spec_from_file_location("older_stage_test_reqwest_ru
 assert _RULE_SPEC is not None and _RULE_SPEC.loader is not None
 reqwest_rule = importlib.util.module_from_spec(_RULE_SPEC)
 _RULE_SPEC.loader.exec_module(reqwest_rule)
+_ROOTS_SPEC = importlib.util.spec_from_file_location(
+    "older_stage_test_system_roots_rule", ROOT / "scripts" / "reqwest-rustls-system-roots.py")
+assert _ROOTS_SPEC is not None and _ROOTS_SPEC.loader is not None
+system_roots_rule = importlib.util.module_from_spec(_ROOTS_SPEC)
+_ROOTS_SPEC.loader.exec_module(system_roots_rule)
 
 
 def preimage(*patches: Path) -> dict[str, str]:
@@ -151,9 +156,18 @@ class OlderTrackStage(unittest.TestCase):
                 if name in CRATE_PATCHES:
                     files = preimage(CRATE_PATCHES[name])
                 if name == "reqwest":
-                    # The two places the Rustls rule rewrites, as reqwest has them.
-                    files = {"src/tls.rs": "// tls\n" + reqwest_rule.BACKEND_BEFORE,
-                             "src/async_impl/client.rs": "fn build() {\n" + reqwest_rule.ROOTS_BEFORE + "}\n"}
+                    # The places the two Rustls rules rewrite, as reqwest has them.
+                    files = {
+                        "Cargo.toml": (
+                            f'[package]\nname = "reqwest"\nversion = "{version}"\n\n[features]\n'
+                            + system_roots_rule.PROVIDER_BEFORE
+                            + system_roots_rule.FEATURE_BEFORE
+                            + 'rustls-tls-manual-roots = [\n    "__rustls-ring",\n]\n'),
+                        "src/tls.rs": "// tls\n" + reqwest_rule.BACKEND_BEFORE,
+                        "src/async_impl/client.rs": (
+                            "struct Config {\n    tls_built_in_root_certs: bool,\n}\nfn build() {\n"
+                            + system_roots_rule.CLIENT_BEFORE + reqwest_rule.ROOTS_BEFORE + "}\n"),
+                    }
                 checksum = self.add_crate(name, version, files)
                 lock += ["[[package]]", f'name = "{name}"', f'version = "{version}"',
                          f'source = "{REGISTRY}"', f'checksum = "{checksum}"']
@@ -345,8 +359,8 @@ class OlderTrackStage(unittest.TestCase):
         self.assertEqual(
             selection.stdout.split(),
             ["mio=1.0.4", "tokio=1.46.1", "serial2=none", "webbrowser=none", "aws-lc-sys=none",
-             "coreaudio-sys=none", "mach2=none", "cpal=none", "reqwest=none", "os_info=none",
-             "v8=none", "realtime-webrtc=none", "source=none"],
+             "coreaudio-sys=none", "mach2=none", "cpal=none", "reqwest=none", "reqwest-roots=none",
+             "lock-edges=none", "os_info=none", "v8=none", "realtime-webrtc=none", "source=none"],
         )
         self.assertEqual(self.stage(commit).returncode, 0)
         self.assertEqual(
@@ -380,8 +394,8 @@ class OlderTrackStage(unittest.TestCase):
         self.assertEqual(first.split("\t")[:2], ["rust-v0.9.0", old])
         self.assertEqual(first.split("\t")[9:11],
                          ["mio=1.0.4;tokio=1.46.1;serial2=none;webbrowser=none;aws-lc-sys=none;"
-                          "coreaudio-sys=none;mach2=none;cpal=none;reqwest=none;os_info=none;"
-                          "v8=none;realtime-webrtc=none;source=none", "ok"])
+                          "coreaudio-sys=none;mach2=none;cpal=none;reqwest=none;reqwest-roots=none;"
+                          "lock-edges=none;os_info=none;v8=none;realtime-webrtc=none;source=none", "ok"])
         self.assertEqual(second.split("\t")[4], "2.11.1,3.5.1")
         self.assertIn("serial2=0.2.31;webbrowser=1.0.5", second.split("\t")[9])
 
@@ -392,11 +406,16 @@ class OlderTrackStage(unittest.TestCase):
         commit = self.release(crates, depends={"reqwest": ["hyper-rustls", "native-tls", "rustls"]})
         selection = self.stage(commit, "--print-selection")
         self.assertEqual(selection.returncode, 0, selection.stderr)
-        self.assertIn("reqwest=0.12.23\n", selection.stdout)
+        self.assertIn("reqwest=0.12.23\nreqwest-roots=none\nlock-edges=none\n", selection.stdout)
         staged = self.stage(commit)
         self.assertEqual(staged.returncode, 0, staged.stderr)
         patches = self.checkout / "codex-rs" / "patches"
+        # The release's lock already has every edge the build needs.
+        self.assertFalse((patches / "declared-lock-edges.txt").exists())
+        self.assertNotIn("rustls-tls-manual-roots\",\n]",
+                         (patches / "reqwest/Cargo.toml").read_text(encoding="utf-8"))
         backend = (patches / "reqwest/src/tls.rs").read_text(encoding="utf-8")
+        self.assertNotIn("add_system_roots", backend)
         self.assertIn('#[cfg(all(target_os = "macos", target_arch = "x86"))]\n        {\n'
                       "            TlsBackend::Rustls", backend)
         # A build of this target without Rustls is an error, not a binary.
@@ -406,17 +425,58 @@ class OlderTrackStage(unittest.TestCase):
         manifest = (self.checkout / "codex-rs" / "Cargo.toml").read_text(encoding="utf-8")
         self.assertIn('reqwest = { path = "patches/reqwest" }', manifest)
 
-    def test_a_release_without_rustls_in_reqwest_is_left_with_the_systems_tls(self) -> None:
+    RUSTLS_STACK = {"hyper-rustls": "0.27.7", "rustls": "0.23.29", "tokio-rustls": "0.26.2",
+                    "rustls-pki-types": "1.12.0"}
+
+    def test_a_release_without_rustls_in_reqwest_gets_it_with_the_systems_roots(self) -> None:
         # Before 0.42 reqwest is locked with hyper-rustls only as a name: no
-        # crate asks for Rustls, and there is none to start a client with.
-        crates = self.EARLY | {"reqwest": "0.12.22", "rustls": "0.23.29"}
-        commit = self.release(crates, depends={"reqwest": ["hyper-rustls", "native-tls"],
-                                               "hyper-rustls": ["rustls"]} )
+        # crate asks for Rustls. The stack is locked all the same.
+        crates = self.EARLY | self.RUSTLS_STACK | {"reqwest": "0.12.22"}
+        commit = self.release(crates, depends={
+            "reqwest": ["hyper-rustls", "native-tls", "rustls-pki-types"],
+            "hyper-rustls": ["rustls", "tokio-rustls"],
+            "rustls": ["rustls-pki-types"],
+            "tokio-rustls": ["rustls"],
+        })
         selection = self.stage(commit, "--print-selection")
         self.assertEqual(selection.returncode, 0, selection.stderr)
-        self.assertIn("reqwest=none\n", selection.stdout)
-        self.assertEqual(self.stage(commit).returncode, 0)
-        self.assertFalse((self.checkout / "codex-rs" / "patches" / "reqwest").exists())
+        edges = ("reqwest@0.12.22>rustls@0.23.29,reqwest@0.12.22>tokio-rustls@0.26.2,reqwest@0"
+                 ".12.22>security-framework@2.11.1,rustls@0.23.29>ring@0.17.14")
+        self.assertIn(f"reqwest=0.12.22\nreqwest-roots=system\nlock-edges={edges}\n", selection.stdout)
+        staged = self.stage(commit)
+        self.assertEqual(staged.returncode, 0, staged.stderr)
+        patches = self.checkout / "codex-rs" / "patches"
+        # Rustls is turned on in the local copy, with the system's roots.
+        manifest = (patches / "reqwest/Cargo.toml").read_text(encoding="utf-8")
+        self.assertIn('    "dep:tokio-native-tls",\n    "rustls-tls-manual-roots",\n]\n', manifest)
+        self.assertIn(".dependencies.security-framework]", manifest)
+        backend = (patches / "reqwest/src/tls.rs").read_text(encoding="utf-8")
+        self.assertIn('#[cfg(all(target_os = "macos", target_arch = "x86"))]\n        {\n'
+                      "            TlsBackend::Rustls", backend)
+        self.assertIn("compile_error!", backend)
+        self.assertIn("pub(crate) fn add_system_roots", backend)
+        client = (patches / "reqwest/src/async_impl/client.rs").read_text(encoding="utf-8")
+        self.assertIn("crate::tls::add_system_roots(&mut root_cert_store)?;", client)
+        # The rule for a reqwest that reads native roots itself is not this one.
+        self.assertNotIn("objc_autoreleasePoolPush", client)
+        # What the build may then find in the lock beyond the release's own edges.
+        self.assertEqual((patches / "declared-lock-edges.txt").read_text(encoding="utf-8"),
+                         edges.replace(",", "\n") + "\n")
+        self.assertIn('reqwest = { path = "patches/reqwest" }',
+                      (self.checkout / "codex-rs" / "Cargo.toml").read_text(encoding="utf-8"))
+
+    def test_a_release_whose_lock_has_no_rustls_to_turn_on_is_refused(self) -> None:
+        # Such a build could start and store a key, and nothing it sent would
+        # leave the Mac: it gets no binary.
+        crates = self.EARLY | {"reqwest": "0.12.22"}
+        commit = self.release(crates, depends={"reqwest": ["native-tls"]})
+        for arguments in (("--print-selection",), ()):
+            result = self.stage(commit, *arguments)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("unsupported: rust-v0.30.0 builds reqwest without Rustls and its lock has no "
+                          "Rustls to turn on: the release's lock: hyper-rustls is locked 0 times",
+                          result.stderr)
+        self.assertFalse((self.checkout / "codex-rs" / "patches").exists())
 
     def test_a_second_reqwest_of_another_series_is_left_alone(self) -> None:
         crates = self.EARLY | {"reqwest": ["0.11.27", "0.12.28", "0.13.4"]}

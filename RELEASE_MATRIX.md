@@ -67,15 +67,14 @@ registry names today. Builds made with an earlier version of a recipe stay in
 the ledger as history.
 
 Every final release routes to a recipe.
-<!-- gates:begin -->Three recipes have a physical canary and route their 10 releases as `ready`; the canaries are `rust-v0.44.0`, `rust-v0.170.0` and `rust-v0.172.0`.<!-- gates:end -->
+<!-- gates:begin -->Two recipes have a physical canary and route their 9 releases as `ready`; the canaries are `rust-v0.170.0` and `rust-v0.172.0`.<!-- gates:end -->
 The counts in this section are written by `scripts/automation/status-sentences.py`
 from the tables. The table reads:
 
 | Releases | State |
 | ---: | --- |
-| 42 | 0.149.0 to 0.172.0, latest track. `rust-v0.172.0` is built with every client on Rustls, passed every device check and is installed on the Mac. <!-- latest-progress:begin -->Built with the current recipes: 3 of 42 (0.170.0 to 0.172.0), all of them run on the Mac.<!-- latest-progress:end --> Every recipe of the track changed on 2026-12-01 with the fixes for the three faults the first device run of 0.172.0 found, and again on 2026-12-02 with Rustls for every client and the `os_info` change; the builds made before are history. The batch builds the track again, newest first. `rust-v0.155.1` also has the earlier binary that was the Mac's default until 2026-12-01 |
-| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 25 recipes. All stage against their own commits and one release of every layout type-checks (below). <!-- older-progress:begin -->Built: 3 of 144 (0.42.0 to 0.44.0, 0.46.0), all of them run on the Mac. 1 did not build (0.45.0): `rust-release-status.tsv` has the step and the first error.<!-- older-progress:end --> A release counts as run on the Mac when its binary passed the device checks that apply to it, the request to the API among them. From 0.42 the builds start their clients with Rustls and are made again from there; 0.2.0 to 0.41.0 have no TLS stack that reaches the service from 10.6 and are not built again until they have one (README, "Status") |
-| 1 | `rust-v0.11.0`: rebuilt and statically verified through its reviewed recipe. Like the older track it does not reach the service from the Mac |
+| 42 | 0.149.0 to 0.172.0, latest track. `rust-v0.172.0` is built with every client on Rustls, passed every device check and is installed on the Mac. <!-- latest-progress:begin -->Built with the current recipes: 3 of 42 (0.170.0 to 0.172.0), all of them run on the Mac. 1 did not build (0.169.1): `rust-release-status.tsv` has the step and the first error.<!-- latest-progress:end --> Every recipe of the track changed on 2026-12-01 with the fixes for the three faults the first device run of 0.172.0 found, and again on 2026-12-02 with Rustls for every client and the `os_info` change; the builds made before are history. The batch builds the track again, newest first. `rust-v0.155.1` also has the earlier binary that was the Mac's default until 2026-12-01 |
+| 145 | 0.2.0 to 0.148.0, older track, 26 recipes. All stage against their own commits and one release of every layout type-checks (below). <!-- older-progress:begin -->None is built yet.<!-- older-progress:end --> A release counts as run on the Mac when its binary passed the device checks that apply to it, the request to the API among them. From 0.42 the builds start their clients with the Rustls the release compiles in; before 0.42 the kit turns Rustls on in the local `reqwest` and a client trusts the Mac's own trust settings (README, "What the kit changes"). Every recipe of the track changed with that on 2026-12-02, and the builds made before are history. `rust-v0.11.0` is built by this track like its neighbours; the reviewed recipe that first built it is history as well |
 
 What the older track has been checked with, each for i686-apple-darwin with
 the patched Rust 1.95. A type-check (`build-older-cross.sh --check`) compiles
@@ -83,7 +82,10 @@ every crate of the CLI without generating code or linking:
 
 | Release | Stands for | Result |
 | --- | --- | --- |
-| `rust-v0.3.0` | 0.2 to 0.21: four replaced crates | type-checks; builds; static verification passes |
+| `rust-v0.3.0` | 0.2 to 0.21: four replaced crates | type-checks; builds; static verification passes. Checked before `reqwest` became the fifth |
+| `rust-v0.4.0` | 0.2 to 0.4: Rustls turned on in `reqwest` 0.12.15, five declared lock edges | type-checks; the lock is the release's own with those five edges |
+| `rust-v0.10.0` | 0.5 to 0.23: the same in `reqwest` 0.12.22, four edges | type-checks; the lock is the release's own with those four edges |
+| `rust-v0.41.0` | 0.24 to 0.41: the same in `reqwest` 0.12.23, four edges | type-checks; builds (26,391,228 bytes, SHA-256 `c2ab342e7e6a2fc5a058dce84ad4b6d70429f07b9aa88921ea5523a14bb4aa60`); static verification passes; on the Mac every device check passes, the request to the API among them (401 over HTTPS, device logs `0.41.0-20261202-061744`). A trial build outside the batch |
 | `rust-v0.23.0` | `webbrowser` 1.0 | type-checks |
 | `rust-v0.63.0` | `serial2`, clipboard and keyring crates | type-checks |
 | `rust-v0.105.0` | first voice input; `serial2` 0.2.34, `webbrowser` 1.1 | type-checks |
@@ -106,8 +108,21 @@ otherwise.
 
 ## Current verified milestones
 
-These rows summarize exact state-database evidence. They do not replace the
-final reinventory or transfer evidence to other refs in the same family.
+The releases that have run on the Mac, and what each run consisted of, are in
+`rust-release-physical.tsv`; every one of those runs sent a request to the API
+that the service answered. The Mac's default `codex` is this one:
+
+| Ref | Family | Highest validated stage | Exact binary SHA-256 | Remaining gates |
+| --- | --- | --- | --- | --- |
+| `rust-v0.172.0` | `slf-18-3b4ffc69e815` | `complete` on 2026-12-02: locked cross-build with patched Rust 1.99.1 and every HTTP client on Rustls, static verification, and on the physical Mac the probes, version, help, terminal UI, the sign-in checks, a request to the API that the service refused with 401 over HTTPS and over the WebSocket, and completion. Installed as the default `codex` | `803c6ef265e1caf94ebfa8712d573a2911f221b73392114e80faaa59e6554533` (recipe `latest-slf18-rust1.99.1-172f680f`) | None for this physical ref. Signing in to an account is the owner's step |
+
+### Milestones from before the checks sent a request to the API
+
+These rows summarize state-database evidence of runs that were complete by
+what the checks consisted of then: version, help and the functional probes,
+and for 0.172.0 the terminal UI and the sign-in checks as well. None of these
+binaries reaches the service from the Mac (README, "Status"). They are
+history; all 45 such runs are in `rust-release-physical-before-api-check.tsv`.
 
 | Ref | Family | Highest validated stage | Exact binary SHA-256 | Remaining gates |
 | --- | --- | --- | --- | --- |

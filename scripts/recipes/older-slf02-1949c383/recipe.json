@@ -1,0 +1,133 @@
+{
+  "schema": "codex-snow-leopard-recipe-v1",
+  "recipe_id": "older-slf02-1949c383",
+  "family_id": "slf-02-52eca26f8470",
+  "family_signature_sha256": "52eca26f847035b7199b01af631a5946c7f0156701c280699ae79da966b7f67e",
+  "canary": {
+    "ref": "rust-v0.11.0",
+    "tag_object": "4d96c378cf72b73a388ae5a42cfbba4fc6f44a7f",
+    "commit": "c3e5de0e13a6013a5e4af25e853282065c74f2c1"
+  },
+  "target": {
+    "triple": "i686-apple-darwin",
+    "minimum_macos": "10.6",
+    "rust_pin": "1.95.0",
+    "compiler_commit": "59807616e1fa2540724bfbac14d7976d7e4a3860",
+    "compiler_patch_sha256": "004520c38675abb331031901a2eb3c8934c7ea805c6289195269468079e8b850"
+  },
+  "release_rust_pins": {
+    "rust-v0.11.0": "1.88.0"
+  },
+  "patch_selection": {
+    "mio": "1.0.4",
+    "tokio": "1.46.1",
+    "serial2": "none",
+    "webbrowser": "none",
+    "aws-lc-sys": "none",
+    "coreaudio-sys": "none",
+    "mach2": "none",
+    "cpal": "none",
+    "reqwest": "0.12.22",
+    "reqwest-roots": "system",
+    "lock-edges": "reqwest@0.12.22>rustls@0.23.29,reqwest@0.12.22>tokio-rustls@0.26.2,reqwest@0.12.22>security-framework@2.11.1,rustls@0.23.29>ring@0.17.14",
+    "os_info": "none",
+    "v8": "none",
+    "realtime-webrtc": "none",
+    "source": "none"
+  },
+  "scripts": [
+    {
+      "path": "scripts/build-older-cross.sh",
+      "sha256": "61b04f7f8c61d1a9db43bc1af86f68a69594a96e88eb7e8084fcda1d06f4e3db"
+    },
+    {
+      "path": "scripts/fetch-latest-deps.sh",
+      "sha256": "76387f5f1ca63a047daa9489a25e2660d7769599fdddfa778ad930e788831bd4"
+    },
+    {
+      "path": "scripts/lock-declared-edges.py",
+      "sha256": "f1cc99d846519cb897822e744f490199180b74d26244918f3a229034d8dd35bd"
+    },
+    {
+      "path": "scripts/lock-local-crates.py",
+      "sha256": "41388726035c037e94537bebdf0e7d5783ac48c15e7e909d3a42508b4ad76c3c"
+    },
+    {
+      "path": "scripts/older-toolchain.sh",
+      "sha256": "6283fc21982788b505d948862e1d61922a26929e625ab6fc5e800129f4318559"
+    },
+    {
+      "path": "scripts/patch-local-crates.py",
+      "sha256": "f40453cfa7bb45c3ce088faa312ce3f10ba97e8842b4d67a585a202161dc2d98"
+    },
+    {
+      "path": "scripts/reqwest-rustls-by-default.py",
+      "sha256": "32e8bcbf3f7c99e56245d0f4c3cb57ec4906456f49361a85df29a7684e18212b"
+    },
+    {
+      "path": "scripts/reqwest-rustls-system-roots.py",
+      "sha256": "05f9315ea7611f42629ffeb88500d9264a09f2aaaaa4b6ca72cea7fbd20e4c8d"
+    },
+    {
+      "path": "scripts/settle-target-times.py",
+      "sha256": "d384815b30aa5c0525d42ae534af1473b75b1c70dff5c0e3bb27d07b8e2f6da5"
+    },
+    {
+      "path": "scripts/stage-older-cross.sh",
+      "sha256": "001906361cd6f11faa08c80f9cbe1e52b789df4fdaac3550b399fc7141aa8261"
+    },
+    {
+      "path": "scripts/stage-older-release.sh",
+      "sha256": "ac04c9b24277009e14952a052c2df964586c4f7f5879bd2f61bf0d3a100ce62c"
+    },
+    {
+      "path": "scripts/verify-snow-leopard-binary.sh",
+      "sha256": "23e807b4d5b7c4ce2616d962390e1413b5469e67d6d5e2445fc9509c75d3d309"
+    }
+  ],
+  "patches": [
+    {
+      "path": "compat/acl_permset_mask.c",
+      "sha256": "21bc2420441ed161e7e10257716da5c8c68f475742a173efb75c94cf763ebc8b"
+    },
+    {
+      "path": "compat/at_family.c",
+      "sha256": "b3e0e4188e8978157d6621ecbbdbc1a81586bb912102815a485dc4a9d0dc0d85"
+    },
+    {
+      "path": "compat/codex_sl_compat.h",
+      "sha256": "512744f2e0bf1d3963294e0929abefc3c5e2b9b34663bb0387fd14d4909a704d"
+    },
+    {
+      "path": "compat/getentropy.c",
+      "sha256": "a2bc84c77f677a03ce8a220f58343b67f4a214b98a3151fb13d8e86a97440bc6"
+    },
+    {
+      "path": "compat/sec_trust_ocsp.c",
+      "sha256": "5d814060fcbd172c1264ace70cf6f66b71adfa97c592f3ee49f904dc0804acde"
+    },
+    {
+      "path": "patches/latest/mio-fdupfd-snow-leopard.patch",
+      "sha256": "38b5a416e3cdb099a3ce712044f07d16265ac6aef7d7bf641dc85590c55711e9"
+    },
+    {
+      "path": "patches/latest/ring-i686-apple-darwin.patch",
+      "sha256": "fd83cd858a02dd13b592e43648636de52e6099d6a23e5be337d089bf3a4f9529"
+    },
+    {
+      "path": "patches/latest/tokio-fdupfd-snow-leopard.patch",
+      "sha256": "57d548e00133d4809d1d638acba636ebbde7b89a3a14e90da8665827fc1c8655"
+    },
+    {
+      "path": "patches/security-framework/src/secure_transport.rs",
+      "sha256": "84782ef356adb697f810b8fa5d94e90c97f2595b8dde35ae86b682e5273677b3"
+    }
+  ],
+  "patched_packages": [
+    "mio@1.0.4",
+    "reqwest@0.12.22",
+    "ring@0.17.14",
+    "security-framework@2.11.1",
+    "tokio@1.46.1"
+  ]
+}

@@ -111,9 +111,24 @@ runtime_faults() {
         "$capture" 2>/dev/null || true
 }
 
+# How busy the machine is. A first screen that does not come is far more
+# often a Mac that is swapping than a binary that hangs: on 2026-12-02 a
+# 300 MB release took more than 90 seconds to start while another build held
+# 1.3 GB of the Mac's 2 GB.
+machine_state() {
+    echo "load_averages=$(uptime 2>/dev/null | sed -e 's/.*load averages*: *//')"
+    if command -v vm_stat >/dev/null 2>&1; then
+        echo "free_memory_pages=$(vm_stat 2>/dev/null | awk '/^Pages free:/ { gsub(/[.]/, "", $3); print $3 }')"
+        echo "swap_usage=$(sysctl -n vm.swapusage 2>/dev/null | sed -e 's/  */ /g')"
+    fi
+    echo "largest_process=$(ps -A -c -o rss= -o comm= 2>/dev/null | sort -rn | head -n 1 |
+        awk '{ printf "%d MiB %s", $1 / 1024, $2 }')"
+}
+
 fail() {
     echo "$1" >&2
     echo "runtime_fault_lines=$(runtime_faults)" >&2
+    machine_state >&2
     echo "--- words on screen" >&2
     screen_text |
         sed -E -e 's#https?://[^[:space:]]+#<URL_REDACTED>#g' \

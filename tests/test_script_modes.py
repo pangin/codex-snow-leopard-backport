@@ -42,10 +42,14 @@ class ScriptModes(unittest.TestCase):
     def test_every_stage_and_build_step_of_the_registry_is_executable(self) -> None:
         registry = json.loads(REGISTRY.read_text(encoding="utf-8"))["recipes"]
         steps = sorted({recipe[key] for recipe in registry for key in ("stage_script", "build_script")})
-        self.assertGreaterEqual(len(steps), 6)
+        # The stage and the build step of the latest and of the older track.
+        self.assertEqual(len(steps), 4)
         # run-backport-release.sh executes these, and the verifier, as programs.
+        # The steps of the two reviewed family recipes are no longer named by
+        # the registry and stay runnable as they were.
         for path in [*steps, "scripts/verify-snow-leopard-binary.sh",
-                     "scripts/inventory-rust-releases.sh"]:
+                     "scripts/inventory-rust-releases.sh",
+                     "scripts/stage-family-02-cross.sh", "scripts/build-family-cross.sh"]:
             with self.subTest(path=path):
                 self.assertEqual(MODES.get(path), "100755")
 

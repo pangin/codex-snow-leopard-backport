@@ -64,13 +64,17 @@ def selection(ref: str, mio: str, tokio: str, serial2: str, webbrowser: str) -> 
     # Both have the voice input that needs the patched coreaudio-sys.
     coreaudio_sys = "0.2.17" if ref in ("rust-v0.116.0", "rust-v0.117.0") else "none"
     # Both also compile Rustls into reqwest and lock the os_info that asks
-    # Foundation; the releases before 0.42 in this fixture do neither.
+    # Foundation; the releases before 0.42 in this fixture do neither, and
+    # their reqwest gets Rustls from the kit.
     recent = ref in ("rust-v0.116.0", "rust-v0.117.0")
+    reqwest = ("reqwest=0.12.28;reqwest-roots=none;lock-edges=none" if recent else
+               "reqwest=0.12.23;reqwest-roots=system;"
+               "lock-edges=reqwest@0.12.23>rustls@0.23.29,rustls@0.23.29>ring@0.17.14")
     return (f"mio={mio};tokio={tokio};serial2={serial2 or 'none'};"
             f"webbrowser={webbrowser or 'none'};aws-lc-sys={aws_lc_sys};"
             f"coreaudio-sys={coreaudio_sys};mach2={'0.4.3' if coreaudio_sys != 'none' else 'none'};"
             f"cpal={'0.15.3' if coreaudio_sys != 'none' else 'none'};"
-            f"reqwest={'0.12.28' if recent else 'none'};os_info={'3.14.0' if recent else 'none'};"
+            f"{reqwest};os_info={'3.14.0' if recent else 'none'};"
             f"v8={v8};"
             f"realtime-webrtc={'cfg-rule' if ref == 'rust-v0.117.0' else 'none'};source=none")
 
@@ -226,6 +230,12 @@ class MakeOlderRecipes(unittest.TestCase):
             # The rule that makes reqwest start with Rustls, where it is applied.
             self.assertEqual("scripts/reqwest-rustls-by-default.py" in scripts,
                              any(package.startswith("reqwest@") for package in recipe["patched_packages"]))
+            # The rule that turns Rustls on where a release leaves it off, and
+            # the edges that adds to the release's lock.
+            turned_on = manifest["patch_selection"]["reqwest-roots"] == "system"
+            self.assertEqual("scripts/reqwest-rustls-system-roots.py" in scripts, turned_on)
+            self.assertEqual(manifest["patch_selection"]["lock-edges"] != "none", turned_on)
+            self.assertIn("scripts/lock-declared-edges.py", scripts)
             # A rule's script is pinned by the recipes whose releases it is applied to.
             self.assertEqual("scripts/exclude-x86-from-macos-cfg.py" in scripts,
                              manifest["patch_selection"]["realtime-webrtc"] == "cfg-rule")
@@ -248,12 +258,13 @@ class MakeOlderRecipes(unittest.TestCase):
         )
         self.assertEqual(
             newest["patched_packages"],
-            ["mio@1.0.4", "ring@0.17.14", "security-framework@2.11.1", "serial2@0.2.31",
-             "tokio@1.47.1", "webbrowser@1.0.5"],
+            ["mio@1.0.4", "reqwest@0.12.23", "ring@0.17.14", "security-framework@2.11.1",
+             "serial2@0.2.31", "tokio@1.47.1", "webbrowser@1.0.5"],
         )
         self.assertEqual(
             oldest["patched_packages"],
-            ["mio@1.0.4", "ring@0.17.14", "security-framework@2.11.1", "tokio@1.46.1"],
+            ["mio@1.0.4", "reqwest@0.12.23", "ring@0.17.14", "security-framework@2.11.1",
+             "tokio@1.46.1"],
         )
         pins = json.loads((self.repo / str(oldest["manifest_path"])).read_text())["release_rust_pins"]
         self.assertEqual(pins, {"rust-v0.10.0": "1.88.0", "rust-v0.5.0": "none"})

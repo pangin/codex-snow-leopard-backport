@@ -543,22 +543,10 @@ class ReleaseRecipeRoutingTests(unittest.TestCase):
                 with self.assertRaisesRegex(router.RouteError, message):
                     router.route(self.arguments())
 
-    def test_committed_registry_pins_its_manifest_and_routes_by_its_gates(self) -> None:
+    def test_committed_registry_pins_its_manifests_and_routes_by_its_gates(self) -> None:
         registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
-        entry = registry["recipes"][0]
         gates = json.loads(GATES.read_text(encoding="utf-8"))
-        # A recipe has a gate only once its canary has run on the Mac and
-        # reached the service; the committed gates say whether this one has.
-        gate = next(
-            (row for row in gates["gates"] if row["recipe_id"] == entry["recipe_id"]), None
-        )
-        manifest = ROOT / entry["manifest_path"]
-        self.assertEqual(
-            entry["recipe_digest"],
-            "0337e7b5e1659172c2f001a13b543cfbdb87c46e6caf2ffdfd21b886eac948db",
-        )
-        self.assertEqual(entry["recipe_digest"], sha256(manifest))
-
+        gate_of = {row["recipe_id"]: row for row in gates["gates"]}
         arguments = argparse.Namespace(
             classification=ROOT / "rust-release-classification.tsv",
             families=ROOT / "rust-release-families.tsv",
@@ -567,21 +555,29 @@ class ReleaseRecipeRoutingTests(unittest.TestCase):
             repo_root=ROOT,
             output=self.repo / "unused.json",
         )
-        result = router.route(arguments)
-        row = next(item for item in result["routes"] if item["ref"] == CANARY_REF)
-        self.assertEqual(row["recipe_id"], "family-02-2350987e")
-        self.assertEqual(row["recipe_digest"], entry["recipe_digest"])
-        if gate is None:
-            self.assertEqual(row["route_status"], "canary_required")
-        else:
-            self.assertEqual(row["route_status"], "ready")
-            self.assertEqual(row["canary_gate_digest"], gate["gate_digest"])
-        self.assertEqual(entry["supported_refs"], [CANARY_REF])
+        routes = {item["ref"]: item for item in router.route(arguments)["routes"]}
+        for entry in registry["recipes"]:
+            with self.subTest(recipe=entry["recipe_id"]):
+                self.assertEqual(entry["recipe_digest"], sha256(ROOT / entry["manifest_path"]))
+                # A recipe's canary is built by that recipe, and has a gate
+                # only once it has run on the Mac and reached the service.
+                row = routes[entry["canary_ref"]]
+                self.assertEqual(row["recipe_id"], entry["recipe_id"])
+                self.assertEqual(row["recipe_digest"], entry["recipe_digest"])
+                gate = gate_of.get(entry["recipe_id"])
+                if gate is None:
+                    self.assertEqual(row["route_status"], "canary_required")
+                else:
+                    self.assertEqual(row["route_status"], "ready")
+                    self.assertEqual(row["canary_gate_digest"], gate["gate_digest"])
+        # The first release that was backported is built like its neighbours
+        # now: its reviewed recipe had no TLS that Mac OS X 10.6 can still use.
+        self.assertTrue(routes[CANARY_REF]["recipe_id"].startswith("older-"))
+        self.assertNotIn("family-02-2350987e", {entry["recipe_id"] for entry in registry["recipes"]})
         # Every gate on record belongs to a recipe the registry still has.
         known = {recipe["recipe_id"]: recipe["recipe_digest"] for recipe in registry["recipes"]}
         for row in gates["gates"]:
             self.assertEqual(known.get(row["recipe_id"]), row["recipe_digest"])
-
 
 if __name__ == "__main__":
     unittest.main()

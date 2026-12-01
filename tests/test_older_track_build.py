@@ -164,6 +164,27 @@ class OlderBuildStep(Fixture):
         self.assertEqual(result.returncode, 1)
         self.assertIn("expected rust-v0.50.0 commit", result.stderr)
 
+    def test_declared_lock_edges_are_the_only_ones_a_build_accepts(self) -> None:
+        build = (SCRIPTS / "build-older-cross.sh").read_text(encoding="utf-8")
+        stage = (SCRIPTS / "stage-older-cross.sh").read_text(encoding="utf-8")
+        # Staging writes them where the build reads them.
+        self.assertIn('printf \'%s\\n\' "$declared_edges" > "$codex_rs/patches/declared-lock-edges.txt"', stage)
+        self.assertIn('if [[ -f "$codex_rs/patches/declared-lock-edges.txt" ]]; then', build)
+        # The lock Cargo is held to is derived from the release's own, before
+        # anything is bound to the local crates.
+        release = build.index('git -C "$codex_root" show "${CODEX_COMMIT}:codex-rs/Cargo.lock" > "$release_lock"')
+        expect = build.index('python3 "$edges_tool" expect --release-lock "$release_lock"')
+        rewrite = build.index('python3 "$lock_tool" rewrite --release-lock "$release_lock"')
+        self.assertLess(release, expect)
+        self.assertLess(expect, rewrite)
+        self.assertIn('release_lock="$compat_build_dir/expected-Cargo.lock"', build)
+        # Every later check also proves that each declared edge is there.
+        check = build[build.index("check_lock() {"):build.index("python3 \"$lock_tool\" rewrite")]
+        self.assertIn('python3 "$lock_tool" verify --release-lock "$release_lock"', check)
+        self.assertIn('python3 "$edges_tool" check --lock "$codex_rs/Cargo.lock" "${declared_edges[@]}" >&2',
+                      check)
+        self.assertIn("resolve_graph --locked", check)
+
     def test_the_build_is_the_latest_tracks_with_what_older_releases_need(self) -> None:
         build = (SCRIPTS / "build-older-cross.sh").read_text(encoding="utf-8")
         latest = (SCRIPTS / "build-latest-cross.sh").read_text(encoding="utf-8")

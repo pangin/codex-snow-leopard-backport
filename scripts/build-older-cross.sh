@@ -50,6 +50,13 @@ if [[ -n "${CODEX_SL_PATCHED_PACKAGES:-}" &&
     exit 1
 fi
 mapfile -t local_crates <<< "$local_crate_list"
+# Dependency edges that staging declared for features it turned on in a local
+# crate (lock-declared-edges.py). Most releases have none.
+edges_tool="$script_root/scripts/lock-declared-edges.py"
+declared_edges=()
+if [[ -f "$codex_rs/patches/declared-lock-edges.txt" ]]; then
+    mapfile -t declared_edges < <(tr -d '\r' < "$codex_rs/patches/declared-lock-edges.txt")
+fi
 
 rust_build_root=${RUST_BUILD_ROOT:-/mnt/d/codex-snowleopard-build/rust-build}
 osxcross_target_dir=${OSXCROSS_TARGET_DIR:-/mnt/d/codex-snowleopard-build/osxcross-target}
@@ -174,6 +181,12 @@ export CARGO_BUILD_JOBS=$build_jobs
 # Bind the release's own lock to the local crates; see build-latest-cross.sh.
 release_lock="$compat_build_dir/release-Cargo.lock"
 git -C "$codex_root" show "${CODEX_COMMIT}:codex-rs/Cargo.lock" > "$release_lock"
+if [[ ${#declared_edges[@]} -gt 0 ]]; then
+    # Cargo is then held to the release's lock with exactly those edges added.
+    python3 "$edges_tool" expect --release-lock "$release_lock" \
+        --output "$compat_build_dir/expected-Cargo.lock" "${declared_edges[@]}" >&2
+    release_lock="$compat_build_dir/expected-Cargo.lock"
+fi
 resolve_graph() {
     "$cargo" metadata --offline --format-version 1 \
         --filter-platform i686-apple-darwin "$@" >/dev/null
@@ -181,6 +194,9 @@ resolve_graph() {
 check_lock() {
     python3 "$lock_tool" verify --release-lock "$release_lock" \
         --lock "$codex_rs/Cargo.lock" "${local_crates[@]}" >&2
+    if [[ ${#declared_edges[@]} -gt 0 ]]; then
+        python3 "$edges_tool" check --lock "$codex_rs/Cargo.lock" "${declared_edges[@]}" >&2
+    fi
     resolve_graph --locked
 }
 python3 "$lock_tool" rewrite --release-lock "$release_lock" \

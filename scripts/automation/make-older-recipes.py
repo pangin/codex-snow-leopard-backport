@@ -35,6 +35,7 @@ STABLE_REF_RE = re.compile(r"rust-v([0-9]+)\.([0-9]+)\.([0-9]+)\Z")
 SCRIPTS = (
     "scripts/build-older-cross.sh",
     "scripts/fetch-latest-deps.sh",
+    "scripts/lock-declared-edges.py",
     "scripts/lock-local-crates.py",
     "scripts/older-toolchain.sh",
     "scripts/patch-local-crates.py",
@@ -79,7 +80,11 @@ CRATE_SCRIPTS = {
     "v8": ("scripts/stub-v8-for-code-mode.py",),
 }
 # Rules a selection applies to the release's own crates, and their scripts.
-RULE_SCRIPTS = {"realtime-webrtc": ("scripts/exclude-x86-from-macos-cfg.py",)}
+RULE_SCRIPTS = {
+    "realtime-webrtc": ("scripts/exclude-x86-from-macos-cfg.py",),
+    # Before 0.42: the local reqwest gets Rustls and the system's roots.
+    "reqwest-roots": ("scripts/reqwest-rustls-system-roots.py",),
+}
 # Where a source patch named in a selection is kept.
 SOURCE_PATCH_DIRECTORIES = ("patches/older", "patches/latest")
 # The one patched compiler of this track: the release it is, the upstream

@@ -152,8 +152,7 @@ fi
 # From 0.42 the workspace compiles Rustls into reqwest as well, which shows
 # in the lock as a dependency of reqwest on rustls. There
 # reqwest-rustls-by-default.py makes Rustls the backend a client starts with
-# on 32-bit macOS. A release before that has no Rustls to start with: it
-# builds and runs, and nothing it sends leaves the Mac.
+# on 32-bit macOS.
 reqwest_rustls=
 reqwest_versions=$(locked_versions reqwest | grep -E '^0\.12\.' || true)
 if [[ "$reqwest_versions" == *$'\n'* ]]; then
@@ -171,6 +170,24 @@ if [[ -n "$reqwest_versions" ]] && awk -v version="$reqwest_versions" '
     ' <<< "$release_lock"; then
     reqwest_rustls=$reqwest_versions
 fi
+# A release before that asks reqwest for no Rustls. Its lock holds a Rustls
+# stack all the same, because reqwest names one for features the release
+# leaves off. reqwest-rustls-system-roots.py turns those features on in the
+# local copy and has a client trust the certificates the system trusts, as
+# the release's own TLS would have. That adds edges between packages of the
+# release's lock, and no package: the rule names the edges, staging declares
+# them, and the build accepts exactly those (lock-declared-edges.py).
+reqwest_system_roots=
+declared_edges=
+if [[ -n "$reqwest_versions" && -z "$reqwest_rustls" ]]; then
+    if ! declared_edges=$(python3 "$script_root/scripts/reqwest-rustls-system-roots.py" \
+            --edges - <<< "$release_lock" 2>&1); then
+        echo "unsupported: $CODEX_TAG builds reqwest without Rustls and its lock has no Rustls to turn on: ${declared_edges#reqwest-rustls-system-roots: }" >&2
+        exit 1
+    fi
+    declared_edges=$(tr -d '\r' <<< "$declared_edges")
+    reqwest_system_roots=$reqwest_versions
+fi
 # os_info. From 3.14 it reads the system version through Foundation, from
 # whichever thread asks and without an autorelease pool, and on 10.6 every
 # such call logs a leak to standard error. 32-bit macOS asks sw_vers, which
@@ -187,7 +204,7 @@ local_crates=(ring security-framework mio tokio)
 [[ -n "$coreaudio_sys_version" ]] && local_crates+=(coreaudio-sys)
 [[ -n "$mach2_patched" ]] && local_crates+=(mach2)
 [[ -n "$cpal_patched" ]] && local_crates+=(cpal)
-[[ -n "$reqwest_rustls" ]] && local_crates+=(reqwest)
+[[ -n "$reqwest_rustls$reqwest_system_roots" ]] && local_crates+=(reqwest)
 [[ -n "$os_info_patched" ]] && local_crates+=(os_info)
 
 # Source patches, chosen by what the tree contains. Each entry is a patch
@@ -311,7 +328,14 @@ if [[ "$mode" == "--print-selection" ]]; then
     printf 'coreaudio-sys=%s\n' "${coreaudio_sys_version:-none}"
     printf 'mach2=%s\n' "${mach2_patched:-none}"
     printf 'cpal=%s\n' "${cpal_patched:-none}"
-    printf 'reqwest=%s\n' "${reqwest_rustls:-none}"
+    printf 'reqwest=%s\n' "${reqwest_rustls:-${reqwest_system_roots:-none}}"
+    if [[ -n "$reqwest_system_roots" ]]; then
+        printf 'reqwest-roots=system\n'
+        printf 'lock-edges=%s\n' "$(paste -sd, - <<< "$declared_edges")"
+    else
+        printf 'reqwest-roots=none\n'
+        printf 'lock-edges=none\n'
+    fi
     printf 'os_info=%s\n' "${os_info_patched:-none}"
     printf 'v8=%s\n' "${v8_version:-none}"
     printf 'realtime-webrtc=%s\n' "${realtime_webrtc:-none}"
@@ -432,6 +456,12 @@ fi
 if [[ -n "$reqwest_rustls" ]]; then
     stage_crate reqwest "$reqwest_rustls"
     python3 "$script_root/scripts/reqwest-rustls-by-default.py" "$codex_rs/patches/reqwest"
+fi
+if [[ -n "$reqwest_system_roots" ]]; then
+    stage_crate reqwest "$reqwest_system_roots"
+    python3 "$script_root/scripts/reqwest-rustls-system-roots.py" "$codex_rs/patches/reqwest"
+    # What the build may find in the lock beyond the release's own edges.
+    printf '%s\n' "$declared_edges" > "$codex_rs/patches/declared-lock-edges.txt"
 fi
 if [[ -n "$os_info_patched" ]]; then
     stage_crate os_info "$os_info_patched"
