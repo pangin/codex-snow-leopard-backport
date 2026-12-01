@@ -134,7 +134,8 @@ class Documents(unittest.TestCase):
         # The rebuilt 0.11.0 is not the file that ran, and 0.155.1 has no
         # build of today's recipe: both runs are of earlier binaries.
         self.assertIn(
-            "- <!-- device-runs:begin -->**4 releases have run on the Mac**: 1 of the latest track built "
+            "- <!-- device-runs:begin -->**4 releases have run on the Mac and reached the service**: "
+            "1 of the latest track built "
             "with the current recipes (0.172.0), 1 of the older track (0.4.0) and earlier binaries of "
             "0.11.0 and 0.155.1.<!-- device-runs:end --> and more.",
             readme,
@@ -146,6 +147,25 @@ class Documents(unittest.TestCase):
                       matrix)
         self.assertIn("Built: 1 of 2 (0.4.0), and run on the Mac.", matrix)
         self.assertEqual(self.run_tool("--check").returncode, 0)
+
+    def test_nothing_run_and_nothing_gated_is_said_plainly(self) -> None:
+        (self.root / "rust-release-physical.tsv").write_text(
+            TAB.join(("ref", "binary_sha256", "note")) + NEWLINE, encoding="utf-8")
+        (self.root / "scripts/automation/canary-gates.json").write_text(
+            json.dumps({"gates": []}), encoding="utf-8")
+        self.assertEqual(self.run_tool().returncode, 0)
+        readme = (self.root / "README.md").read_text(encoding="utf-8")
+        self.assertIn("**No release has yet run on the Mac with the request to the API**", readme)
+        matrix = (self.root / "RELEASE_MATRIX.md").read_text(encoding="utf-8")
+        self.assertIn("No recipe has a physical canary yet, so every release routes as `canary_required`", matrix)
+
+    def test_one_gate_reads_as_one(self) -> None:
+        (self.root / "scripts/automation/canary-gates.json").write_text(
+            json.dumps({"gates": [{"canary_ref": ref("0.172.0")}]}), encoding="utf-8")
+        self.assertEqual(self.run_tool().returncode, 0)
+        matrix = (self.root / "RELEASE_MATRIX.md").read_text(encoding="utf-8")
+        self.assertIn("One recipe has a physical canary and routes its 5 releases as `ready`; "
+                      "the canary is `rust-v0.172.0`.", matrix)
 
     def test_a_document_without_its_markers_is_an_error(self) -> None:
         (self.root / "README.md").write_text("no markers here" + NEWLINE, encoding="utf-8")

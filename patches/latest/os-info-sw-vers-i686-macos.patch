@@ -1,0 +1,23 @@
+diff --git a/src/macos/mod.rs b/src/macos/mod.rs
+--- a/src/macos/mod.rs
++++ b/src/macos/mod.rs
+@@ -89,9 +89,16 @@
+ }
+ 
+ fn product_version() -> Option<String> {
+-    if let Some(version) = product_version_from_file() {
+-        trace!("ProductVersion from SystemVersion.plist: {version:?}");
+-        return Some(version);
++    // Mac OS X 10.6: the Foundation objects made while the property list is
++    // parsed are autoreleased, and Codex asks from threads that have no
++    // autorelease pool. Each of them then logs "__NSAutoreleaseNoPool(): ...
++    // just leaking" to standard error. On 32-bit macOS the answer comes from
++    // sw_vers below, which gives the same version without Objective-C.
++    if !cfg!(target_arch = "x86") {
++        if let Some(version) = product_version_from_file() {
++            trace!("ProductVersion from SystemVersion.plist: {version:?}");
++            return Some(version);
++        }
+     }
+ 
+     match Command::new("sw_vers").output() {

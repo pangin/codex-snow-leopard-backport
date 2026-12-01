@@ -543,12 +543,14 @@ class ReleaseRecipeRoutingTests(unittest.TestCase):
                 with self.assertRaisesRegex(router.RouteError, message):
                     router.route(self.arguments())
 
-    def test_committed_registry_pins_manifest_and_approved_gate(self) -> None:
+    def test_committed_registry_pins_its_manifest_and_routes_by_its_gates(self) -> None:
         registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
         entry = registry["recipes"][0]
         gates = json.loads(GATES.read_text(encoding="utf-8"))
+        # A recipe has a gate only once its canary has run on the Mac and
+        # reached the service; the committed gates say whether this one has.
         gate = next(
-            row for row in gates["gates"] if row["recipe_id"] == entry["recipe_id"]
+            (row for row in gates["gates"] if row["recipe_id"] == entry["recipe_id"]), None
         )
         manifest = ROOT / entry["manifest_path"]
         self.assertEqual(
@@ -567,11 +569,18 @@ class ReleaseRecipeRoutingTests(unittest.TestCase):
         )
         result = router.route(arguments)
         row = next(item for item in result["routes"] if item["ref"] == CANARY_REF)
-        self.assertEqual(row["route_status"], "ready")
         self.assertEqual(row["recipe_id"], "family-02-2350987e")
         self.assertEqual(row["recipe_digest"], entry["recipe_digest"])
-        self.assertEqual(row["canary_gate_digest"], gate["gate_digest"])
+        if gate is None:
+            self.assertEqual(row["route_status"], "canary_required")
+        else:
+            self.assertEqual(row["route_status"], "ready")
+            self.assertEqual(row["canary_gate_digest"], gate["gate_digest"])
         self.assertEqual(entry["supported_refs"], [CANARY_REF])
+        # Every gate on record belongs to a recipe the registry still has.
+        known = {recipe["recipe_id"]: recipe["recipe_digest"] for recipe in registry["recipes"]}
+        for row in gates["gates"]:
+            self.assertEqual(known.get(row["recipe_id"]), row["recipe_digest"])
 
 
 if __name__ == "__main__":

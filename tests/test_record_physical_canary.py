@@ -142,7 +142,7 @@ class RecordPhysicalCanary(unittest.TestCase):
             "".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8"
         )
         results = results or {"probe-compat-runtime-probe": 0, "smoke": 0, "tui": 0, "login": 0,
-                              "completion": 0}
+                              "reach": 0, "completion": 0}
         (self.device / "results.tsv").write_text(
             "".join(f"{check}\t{status}\n" for check, status in results.items()), encoding="utf-8"
         )
@@ -155,6 +155,9 @@ class RecordPhysicalCanary(unittest.TestCase):
             "login": ("version=0.172.0\nlogin_status=not-logged-in\napi_key_login=stored\n"
                       "api_key_file_mode=600\nbrowser_oauth=callback_waiting\n"
                       "device_auth=polling\ntest-login-on-snow-leopard: PASS\n"),
+            "reach": ("version=0.172.0\nkey_given=stdin\nrequest_seconds=40\nrequest_ended=exited\n"
+                      "https_answer=401\nwebsocket_answer=401\ntransport_error_lines=0\n"
+                      "test-api-reach-on-snow-leopard: PASS\n"),
             "completion": ("completion_shell=bash\ncompletion_seconds=4\ncompletion_bytes=245321\n"
                            "completion_marker=present\nfunctional-probe:PASS\n"),
         }
@@ -227,8 +230,9 @@ class RecordPhysicalCanary(unittest.TestCase):
         # the others for the functional stage.
         self.assertEqual(
             sorted(log["path"].rsplit("/", 1)[-1] for log in stages["functional"]["logs"]),
-            ["completion.log", "login.log", "probe-compat-runtime-probe.log", "tui.log"],
+            ["completion.log", "login.log", "probe-compat-runtime-probe.log", "reach.log", "tui.log"],
         )
+        self.assertEqual(stages["functional"]["details"]["api_reach"]["https_answer"], "401")
         self.assertEqual(stages["functional"]["details"]["terminal_ui"]["tui_first_screen"], "sign-in")
 
         imported = importer.import_gates(
@@ -332,7 +336,8 @@ class RecordPhysicalCanary(unittest.TestCase):
     def test_the_physical_table_says_what_the_recorded_run_consisted_of(self) -> None:
         self.assertEqual(self.run_tool().returncode, 0)
         table = self.base / "physical.tsv"
-        # A row written by hand for a release without a receipt is kept.
+        # Rows from before the API check are not carried over: neither one
+        # written by hand nor one of an earlier binary of the same release.
         table.write_text("ref\tbinary_sha256\tnote\n"
                          f"rust-v0.11.0\t{'9' * 64}\tchecked by hand in 2026-09\n"
                          f"{REF}\t{'8' * 64}\tan earlier binary\n", encoding="utf-8")
@@ -344,17 +349,17 @@ class RecordPhysicalCanary(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         rows = table.read_text(encoding="utf-8").splitlines()
         self.assertEqual(rows[0], "ref\tbinary_sha256\tnote")
-        # Newest first; the receipt's digest replaces the earlier row of its release.
+        self.assertEqual(len(rows), 2)
         self.assertEqual(rows[1].split("\t")[:2], [REF, digest(self.binary)])
         note = rows[1].split("\t")[2]
         self.assertEqual(
             note,
             "version; help; terminal UI (sign-in menu, device-code screen); completion; "
             "sign-in checks: status, API key, browser callback wait, device authorisation polling; "
+            "API request answered over HTTPS and WebSocket; "
             "on the Mac, " + note[-10:],
         )
         self.assertRegex(note[-10:], r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
-        self.assertEqual(rows[2], f"rust-v0.11.0\t{'9' * 64}\tchecked by hand in 2026-09")
 
     def test_check_verifies_the_records_and_writes_nothing(self) -> None:
         result = self.run_tool("--check")
@@ -369,12 +374,17 @@ class RecordPhysicalCanary(unittest.TestCase):
             "the Mac checked another file": lambda: self.write_device(
                 identity={"candidate_sha256": "e" * 64}),
             "device checks failed: completion": lambda: self.write_device(
-                results={"smoke": 0, "tui": 0, "login": 0, "completion": 1}),
+                results={"smoke": 0, "tui": 0, "login": 0, "reach": 0, "completion": 1}),
             "the completion check did not run": lambda: self.write_device(
-                results={"smoke": 0, "tui": 0}),
+                results={"smoke": 0, "tui": 0, "reach": 0}),
             # A release whose terminal UI was never started is not complete.
             "the tui check did not run": lambda: self.write_device(
-                results={"smoke": 0, "login": 0, "completion": 0}),
+                results={"smoke": 0, "login": 0, "reach": 0, "completion": 0}),
+            # Nor is one that was never seen to reach the service.
+            "the reach check did not run": lambda: self.write_device(
+                results={"smoke": 0, "tui": 0, "login": 0, "completion": 0}),
+            "device checks failed: reach": lambda: self.write_device(
+                results={"smoke": 0, "tui": 0, "login": 0, "reach": 1, "completion": 0}),
             "did not run on 32-bit Mac OS X 10.6.8": lambda: self.write_device(
                 identity={"os_version": "10.7.5"}),
             "not physical hardware": lambda: self.write_device(
@@ -404,6 +414,9 @@ class RecordPhysicalCanary(unittest.TestCase):
                            "does not show a passed functional probe"),
             "tui": ("the terminal UI ended while it was starting\n",
                     "does not show the terminal UI starting and leaving"),
+            # Answered on the WebSocket only: the HTTPS client never got through.
+            "reach": ("https_answer=none\nwebsocket_answer=401\ntest-api-reach-on-snow-leopard: PASS\n",
+                      "does not show the service answering a request of the HTTPS client"),
         }
         for check, (log, message) in cases.items():
             with self.subTest(check=check):

@@ -155,16 +155,32 @@ def sentences(root: Path) -> dict[str, str]:
             ("an earlier binary of " if len(earlier) == 1 else "earlier binaries of ")
             + listed([short(ref) for ref in sorted(earlier, key=version)])
         )
-    device_runs = (
-        f"**{len(physical)} releases have run on the Mac**: " + listed(parts) + "."
-    )
+    if physical:
+        device_runs = (
+            f"**{len(physical)} release{'s have' if len(physical) > 1 else ' has'} run on the Mac "
+            "and reached the service**: " + listed(parts) + "."
+        )
+    else:
+        device_runs = (
+            "**No release has yet run on the Mac with the request to the API** "
+            "that the device checks now include."
+        )
 
     canaries = sorted((gate["canary_ref"] for gate in gates), key=version)
     ready = sum(1 for row in status if row["route"] == "ready")
-    gate_sentence = (
-        f"{count_word(len(gates))} recipes have a physical canary and route their {ready} releases "
-        f"as `ready`; the canaries are {listed([f'`{ref}`' for ref in canaries])}."
-    )
+    if gates:
+        gate_sentence = (
+            f"{count_word(len(gates))} recipe{'s have' if len(gates) > 1 else ' has'} a physical "
+            f"canary and route{'' if len(gates) > 1 else 's'} {'their' if len(gates) > 1 else 'its'} "
+            f"{ready} release{'s' if ready != 1 else ''} as `ready`; "
+            f"the {'canaries are' if len(gates) > 1 else 'canary is'} "
+            f"{listed([f'`{ref}`' for ref in canaries])}."
+        )
+    else:
+        gate_sentence = (
+            "No recipe has a physical canary yet, so every release routes as `canary_required`: "
+            "a canary counts only when its run on the Mac included a request that the service answered."
+        )
     return {
         "device-runs": device_runs,
         "gates": gate_sentence,

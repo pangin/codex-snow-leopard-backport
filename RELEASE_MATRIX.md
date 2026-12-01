@@ -67,15 +67,15 @@ registry names today. Builds made with an earlier version of a recipe stay in
 the ledger as history.
 
 Every final release routes to a recipe.
-<!-- gates:begin -->Eight recipes have a physical canary and route their 30 releases as `ready`; the canaries are `rust-v0.4.0`, `rust-v0.10.0`, `rust-v0.11.0`, `rust-v0.21.0`, `rust-v0.23.0`, `rust-v0.44.0`, `rust-v0.170.0` and `rust-v0.172.0`.<!-- gates:end -->
+<!-- gates:begin -->No recipe has a physical canary yet, so every release routes as `canary_required`: a canary counts only when its run on the Mac included a request that the service answered.<!-- gates:end -->
 The counts in this section are written by `scripts/automation/status-sentences.py`
 from the tables. The table reads:
 
 | Releases | State |
 | ---: | --- |
-| 42 | 0.149.0 to 0.172.0, latest track. `rust-v0.172.0` is built, passed every device check and is installed on the Mac. <!-- latest-progress:begin -->Built with the current recipes: 3 of 42 (0.170.0 to 0.172.0), all of them run on the Mac.<!-- latest-progress:end --> The first device run of 0.172.0 found three faults (README, "What the kit changes"), every recipe of the track changed with their fixes, and the ten builds made before that (0.165.0 to 0.172.0) are history. The batch builds the track again, newest first. `rust-v0.155.1` also has the earlier binary that was the Mac's default until 2026-12-01 |
-| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 24 recipes. All stage against their own commits and one release of every layout type-checks (below). <!-- older-progress:begin -->Built: 40 of 144 (0.2.0 to 0.45.0); run on the Mac: 39 (0.2.0 to 0.44.0).<!-- older-progress:end --> A release counts as run on the Mac when its binary passed the device checks that apply to it. One batch builds 0.2.0 to 0.98.0; the releases from 0.99.0 need the large memory slot and follow the latest track |
-| 1 | `rust-v0.11.0`: rebuilt and statically verified through its reviewed recipe; the earlier binary is complete on the Mac |
+| 42 | 0.149.0 to 0.172.0, latest track. The `rust-v0.172.0` on the Mac was built before the clients started with Rustls (README, "Status"). <!-- latest-progress:begin -->None is built with the current recipes yet.<!-- latest-progress:end --> Every recipe of the track changed on 2026-12-01 with the fixes for the three faults the first device run of 0.172.0 found, and again on 2026-12-02 with Rustls for every client and the `os_info` change; the builds made before are history. The batch builds the track again, newest first. `rust-v0.155.1` also has the earlier binary that was the Mac's default until 2026-12-01 |
+| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 24 recipes. All stage against their own commits and one release of every layout type-checks (below). <!-- older-progress:begin -->Built: 41 of 144 (0.2.0 to 0.46.0); none of them has run on the Mac yet.<!-- older-progress:end --> A release counts as run on the Mac when its binary passed the device checks that apply to it, the request to the API among them; no older build passes that one yet, because every client of these releases uses the system's TLS (README, "Status"). Their batches are stopped until that is changed |
+| 1 | `rust-v0.11.0`: rebuilt and statically verified through its reviewed recipe. Like the older track it does not reach the service from the Mac |
 
 What the older track has been checked with, each for i686-apple-darwin with
 the patched Rust 1.95. A type-check (`build-older-cross.sh --check`) compiles
@@ -141,7 +141,7 @@ Each row in the generated TSV must contain:
 | `runtime_host` | Real Snow Leopard machine identity and OS build |
 | `version_status` | `codex --version` exited zero and matched the ref version |
 | `help_status` | `codex --help` exited zero with nonempty output |
-| `functional_status` | Version-appropriate functional probes: the terminal UI started in a pseudo-terminal, shown its first screen and left again, and shell completion where the release has it |
+| `functional_status` | Version-appropriate functional probes: the terminal UI started in a pseudo-terminal, shown its first screen and left again; one request to the API that the service itself answered over HTTPS; and shell completion where the release has it |
 | `log_paths` | Immutable build and runtime logs for the row |
 
 No row may be marked complete from `cargo check`, a successful link alone, another tag at the same commit, or emulation-only execution. Exact-commit deduplication can reuse compilation artifacts, but every physical ref must still have an explicit row and version-output evidence.

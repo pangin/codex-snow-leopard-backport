@@ -1,0 +1,14 @@
+diff --git a/codex-rs/Cargo.toml b/codex-rs/Cargo.toml
+--- a/codex-rs/Cargo.toml
++++ b/codex-rs/Cargo.toml
+@@ -638,9 +638,10 @@
+ [patch.crates-io]
+ serial2 = { path = "patches/serial2" }
+ ring = { path = "patches/ring" }
+ security-framework = { path = "patches/security-framework" }
+ mio = { path = "patches/mio" }
+ tokio = { path = "patches/tokio" }
+ webbrowser = { path = "patches/webbrowser" }
++os_info = { path = "patches/os_info" }
+ # Uncomment to debug local changes.
+ # ratatui = { path = "../../ratatui" }

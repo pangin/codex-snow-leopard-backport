@@ -37,6 +37,7 @@ SCRIPTS = (
     "scripts/settle-target-times.py",
     "scripts/stage-latest-cross.sh",
     "scripts/stage-latest-release.sh",
+    "scripts/use-rustls-by-default.py",
     "scripts/verify-snow-leopard-binary.sh",
 )
 # scripts/memory-governor.py is deliberately not listed: it only decides when
@@ -65,7 +66,7 @@ TOOLCHAINS = {
     ),
 }
 # Crates the staged manifest replaces, in the order the build reports them.
-LOCAL_CRATES = ("mio", "ring", "security-framework", "serial2", "tokio", "webbrowser")
+LOCAL_CRATES = ("mio", "os_info", "ring", "security-framework", "serial2", "tokio", "webbrowser")
 LOCAL_SECURITY_FRAMEWORK = "2.11.1"
 
 
@@ -133,6 +134,7 @@ def build(args: argparse.Namespace) -> list[dict[str, object]]:
             raise RecipeError(f"{ref}: unknown family signature")
         locked = {
             "mio": row["mio"],
+            "os_info": row["os_info"],
             "ring": row["ring"],
             "security-framework": LOCAL_SECURITY_FRAMEWORK,
             "serial2": row["serial2"],

@@ -1,6 +1,6 @@
 {
   "schema": "codex-snow-leopard-recipe-v1",
-  "recipe_id": "latest-slf18-rust1.99.1-3e769783",
+  "recipe_id": "latest-slf18-rust1.99.1-172f680f",
   "family_id": "slf-18-3b4ffc69e815",
   "family_signature_sha256": "3b4ffc69e815b3dd3d8bc5f04edab695c6167c3c98b11fa32683d1dc1f6f3adc",
   "canary": {
@@ -22,6 +22,7 @@
     "verification": "i686-patch",
     "daemon_auto_start": "default-off",
     "mio_waker": "wake-twice",
+    "default_tls": "rustls",
     "native_probes": "src/system_motion.rs+src/screen_reader.rs+src/clock_format.rs"
   },
   "scripts": [
@@ -59,11 +60,15 @@
     },
     {
       "path": "scripts/stage-latest-cross.sh",
-      "sha256": "912edc161a1af08cdeed59c9c4076bcba34828fddeac4e6047e3628d73a82ece"
+      "sha256": "9dc259dd49ba190a7985eff51fd77c508e4d81d668581b1078ea8d214fd26dcf"
     },
     {
       "path": "scripts/stage-latest-release.sh",
       "sha256": "cae3476b598bdd24874afcb7be599bb057a370e8b32892796a0e414ba38a9160"
+    },
+    {
+      "path": "scripts/use-rustls-by-default.py",
+      "sha256": "f26e8a940385b18e449a63207b0822a314f323e5c53fc84c1b692712b615a6e5"
     },
     {
       "path": "scripts/verify-snow-leopard-binary.sh",
@@ -164,6 +169,10 @@
       "sha256": "8894758697774b5c4a72b6fb52c6c0d249a62f4d0a38ea93e011170f91ede70c"
     },
     {
+      "path": "patches/latest/manifest-os-info.patch",
+      "sha256": "ed8d14af4e524fe76a30a1a72113fe4bc9c30c39c8d57a5553be457b4af65bdf"
+    },
+    {
       "path": "patches/latest/manifest-serial2.patch",
       "sha256": "709c3e4192dadd69495390b28299c282b42100f28ae08061f5beb739d35ef9f7"
     },
@@ -178,6 +187,10 @@
     {
       "path": "patches/latest/mio-wake-twice-snow-leopard.patch",
       "sha256": "71b64f17e02db9b51ec71e14c2eb51e9505d1b79b4ff3340dd5eb1a79393c330"
+    },
+    {
+      "path": "patches/latest/os-info-sw-vers-i686-macos.patch",
+      "sha256": "b8a12cfd1e076c60fd2706f0eb5d938d507ca51495b9ee52249341a914223372"
     },
     {
       "path": "patches/latest/ring-i686-apple-darwin.patch",
@@ -514,6 +527,7 @@
   ],
   "patched_packages": [
     "mio@1.2.4",
+    "os_info@3.14.0",
     "ring@0.17.14",
     "security-framework@2.11.1",
     "serial2@0.2.33",

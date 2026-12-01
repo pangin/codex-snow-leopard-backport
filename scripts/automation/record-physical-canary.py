@@ -18,9 +18,11 @@ monitor's current ``inventory.tsv``.
 Nothing is recorded unless everything agrees: the build was made with the
 recipe the registry names today, the archived binary has the recorded digest,
 the Mac checked a file with that same digest, the machine is the 32-bit
-Mac OS X 10.6.8 one whose host key was verified, and every check passed. A
-database that already holds a completed run of another build of the release
-is left as it is.
+Mac OS X 10.6.8 one whose host key was verified, and every check passed. One
+of the checks is a request to the API that the service itself refused: a run
+without it says nothing about whether the binary can be used, and is not
+recorded. A database that already holds a completed run of another build of
+the release is left as it is.
 """
 
 from __future__ import annotations
@@ -43,7 +45,7 @@ DEFAULT_REPO_ROOT = SCRIPT_DIR.parents[1]
 REF_RE = re.compile(r"rust-v([0-9]+\.[0-9]+\.[0-9]+)\Z")
 SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
 # The checks a receipt is built from. Others that ran must have passed too.
-REQUIRED_CHECKS = ("smoke", "tui", "completion")
+REQUIRED_CHECKS = ("smoke", "tui", "reach", "completion")
 # What the device run writes for a check the release has no subcommand for.
 NOT_IN_RELEASE = "not-in-this-release"
 # Only these may be absent from a release; the others exist in all of them.
@@ -234,6 +236,15 @@ def facts(device: dict[str, Any], version: str) -> dict[str, Any]:
         raise RecordError("the completion log does not show a passed functional probe")
     if "tui_first_screen=" not in tui or "test-tui-on-snow-leopard: PASS" not in tui:
         raise RecordError("the tui log does not show the terminal UI starting and leaving")
+    reach = read_text(directory / "reach.log")
+    reached = dict(
+        line.split("=", 1) for line in reach.splitlines()
+        if line.startswith(("key_given=", "request_seconds=", "https_answer=", "websocket_answer="))
+    )
+    if reached.get("https_answer") != "401" or "test-api-reach-on-snow-leopard: PASS" not in reach:
+        raise RecordError(
+            "the reach log does not show the service answering a request of the HTTPS client"
+        )
     result: dict[str, Any] = {
         "version_output": reported.group(1),
         "help_bytes": int(help_bytes.group(1)),
@@ -243,6 +254,7 @@ def facts(device: dict[str, Any], version: str) -> dict[str, Any]:
             if line.startswith(("tui_first_screen=", "tui_start_seconds=", "tui_device_code=",
                                 "tui_exit_seconds="))
         ),
+        "api_reach": reached,
     }
     if "login" in device["results"]:
         login = read_text(directory / "login.log")
@@ -255,7 +267,7 @@ def facts(device: dict[str, Any], version: str) -> dict[str, Any]:
         )
     result["other_checks"] = sorted(
         check for check in device["results"]
-        if check not in ("smoke", "tui", "completion", "login")
+        if check not in ("smoke", "tui", "reach", "completion", "login")
     )
     return result
 
@@ -349,7 +361,9 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
     local_log = [str(args.build_log)]
     functional = (
         "terminal UI started in a pseudo-terminal, showed its first screen "
-        f"({seen['tui'].get('tui_first_screen', '?')}) and left when asked"
+        f"({seen['tui'].get('tui_first_screen', '?')}) and left when asked; "
+        "a request to the API with a key that is not valid was refused by the service "
+        "over HTTPS (401)"
     )
     if seen["completion_bytes"] is None:
         functional += "; this release has no completion subcommand"
@@ -401,6 +415,7 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
          "details": {"runtime_host": host,
                      "functional_status": {"success": True, "exit_code": 0, "probe": functional},
                      "terminal_ui": seen["tui"],
+                     "api_reach": seen["api_reach"],
                      "sign_in_checks": seen.get("login", {}),
                      "other_checks_passed": seen["other_checks"]}},
         {"stage": "complete", "message": "built, statically verified and run on the physical Mac",

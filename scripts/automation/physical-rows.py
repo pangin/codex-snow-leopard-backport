@@ -5,8 +5,10 @@
 the digest of the binary that ran on the Mac. This derives that table from the
 receipts ``record-physical-canary.py`` exported and from what the release-state
 database holds for each of them, so that a row cannot say more than a recorded
-device run showed. Rows of releases without a receipt are kept as they are:
-they describe earlier runs that were recorded by hand.
+device run showed. A release has a row only when its run included the request
+to the API that the service answered: the runs recorded before that check
+existed did not show that their binaries could be used, and what they did
+show is kept in rust-release-physical-before-api-check.tsv.
 
     physical-rows.py --receipts artifacts/receipts --db artifacts/release-state.sqlite3 \
         --table rust-release-physical.tsv
@@ -53,6 +55,7 @@ def note(functional: dict[str, Any], recorded_at: str) -> str:
     details = functional["details"]
     ui = details.get("terminal_ui", {})
     sign_in = details.get("sign_in_checks", {})
+    reach = details.get("api_reach", {})
     parts = ["version", "help"]
     if ui:
         screen = {"sign-in": "sign-in menu", "login-required": "login notice"}.get(
@@ -73,16 +76,18 @@ def note(functional: dict[str, Any], recorded_at: str) -> str:
     ]
     if offered:
         parts.append("sign-in checks: " + ", ".join(offered))
+    answered = "API request answered over HTTPS"
+    if reach.get("websocket_answer") == "401":
+        answered += " and WebSocket"
+    parts.append(answered)
     return f"{'; '.join(parts)}; on the Mac, {recorded_at[:10]}"
 
 
 def build(args: argparse.Namespace) -> list[dict[str, str]]:
     state_module = load_state()
+    # Nothing is carried over from the table as it was: a row exists only
+    # for a run on record that includes the request to the API.
     rows: dict[str, dict[str, str]] = {}
-    if args.table.is_file():
-        with args.table.open(encoding="utf-8", newline="") as stream:
-            for row in csv.DictReader(stream, delimiter="\t"):
-                rows[row["ref"]] = {field: row[field] for field in FIELDS}
     receipts = sorted(args.receipts.glob("*.json"))
     with state_module.ReleaseState(args.db) as state:
         for path in receipts:
@@ -102,8 +107,10 @@ def build(args: argparse.Namespace) -> list[dict[str, str]]:
                 if attempt["stage"] == "functional" and attempt["status"] == "success"
                 and attempt["artifact_sha256"] == digest
             )
-            if "terminal_ui" not in functional["details"]:
-                continue  # recorded before the device run was described in detail
+            if functional["details"].get("api_reach", {}).get("https_answer") != "401":
+                # Recorded before the checks sent a request to the API: such
+                # a run does not show that the binary can be used.
+                continue
             rows[ref] = {
                 "ref": ref,
                 "binary_sha256": digest,

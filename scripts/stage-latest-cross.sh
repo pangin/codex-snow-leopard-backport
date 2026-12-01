@@ -192,6 +192,19 @@ select_compatibility_patches() {
             ;;
     esac
 
+    # Every HTTP client starts with the system's TLS, which on Mac OS X 10.6
+    # ends at version 1.0: no request reaches the service, and only the
+    # WebSocket transport, which has its own TLS, still connects. The rule
+    # sends 32-bit macOS down the release's own Rustls path. It refuses a
+    # client builder it was not written for, and so does the staging.
+    local rustls_rule
+    if ! rustls_rule=$(python3 "$script_root/scripts/use-rustls-by-default.py" --check \
+            "$source_root/http-client" 2>&1); then
+        echo "the HTTP client of $expected_tag does not choose its TLS stack the way the Rustls rule expects: ${rustls_rule#use-rustls-by-default: }" >&2
+        return 1
+    fi
+    default_tls=rustls
+
     # Questions the TUI asks macOS through AppKit or Foundation when it
     # starts. Two of them use selectors that Mac OS X 10.6 does not have,
     # which raises an Objective-C exception that ends the process, and none
@@ -236,6 +249,7 @@ if [[ "$mode" == "--print-patch-selection" ]]; then
     printf 'verification=%s\n' "$verification_selection"
     printf 'daemon_auto_start=%s\n' "$daemon_auto_start"
     printf 'mio_waker=%s\n' "$mio_waker"
+    printf 'default_tls=%s\n' "$default_tls"
     printf 'native_probes=%s\n' "$(IFS=+; echo "${native_probe_files[*]-}" | sed 's/^$/none/')"
     exit 0
 fi
@@ -270,7 +284,8 @@ stage_source() {
         "$script_root/patches/latest/aws-lc-no-asm-profile.patch" \
         "$script_root/patches/latest/manifest-serial2.patch" \
         "$script_root/patches/latest/manifest-legacy-crates.patch" \
-        "$script_root/patches/latest/manifest-webbrowser.patch"; do
+        "$script_root/patches/latest/manifest-webbrowser.patch" \
+        "$script_root/patches/latest/manifest-os-info.patch"; do
         git -C "$codex_root" apply --check "$source_patch"
         git -C "$codex_root" apply "$source_patch"
     done
@@ -282,6 +297,8 @@ stage_source() {
         python3 "$script_root/scripts/exclude-x86-from-macos-files.py" \
             "$codex_rs/tui" "${native_probe_files[@]}"
     fi
+    # After the patches: one of them adds to the client builder too.
+    python3 "$script_root/scripts/use-rustls-by-default.py" "$codex_rs/http-client"
 }
 
 select_compatibility_patches "$codex_rs"
@@ -313,6 +330,7 @@ require_locked security-framework 2.11.1
 require_locked tokio 1.52.3
 require_locked serial2 0.2.33
 require_locked webbrowser 1.2.4
+require_locked os_info 3.14.0
 # The mio patch is known to apply to 1.2.0 and 1.2.4; use the locked release.
 mio_version=$(locked_versions mio)
 if [[ ! "$mio_version" =~ ^1\.2\.[0-9]+$ ]]; then
@@ -350,6 +368,7 @@ stage_crate ring-0.17.14 ring
 stage_crate security-framework-2.11.1 security-framework
 stage_crate "mio-$mio_version" mio
 stage_crate tokio-1.52.3 tokio
+stage_crate os_info-3.14.0 os_info
 
 rm -rf -- "$codex_rs/patches/serial2"
 cp -R -- "$script_root/patches/latest/serial2" "$codex_rs/patches/serial2"
@@ -374,6 +393,11 @@ elif grep -Fq 'libc::EV_ADD | libc::EV_ONESHOT' \
 fi
 patch -d "$codex_rs/patches/tokio" -p1 < \
     "$script_root/patches/latest/tokio-fdupfd-snow-leopard.patch"
+# os_info reads the system version through Foundation, from whichever thread
+# asks first and without an autorelease pool; on Mac OS X 10.6 every such
+# call logs a leak to standard error. 32-bit macOS asks sw_vers instead.
+patch --fuzz=0 --no-backup-if-mismatch -d "$codex_rs/patches/os_info" -p1 < \
+    "$script_root/patches/latest/os-info-sw-vers-i686-macos.patch"
 
 stage_source
 

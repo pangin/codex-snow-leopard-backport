@@ -36,7 +36,7 @@ locked_versions() {
     '
 }
 
-printf 'ref\tcommit\trust_pin\tring\tsecurity_framework\tmio\ttokio\tserial2\twebbrowser\tselection\tstage_source\tdetail\n' > "$output"
+printf 'ref\tcommit\trust_pin\tring\tsecurity_framework\tmio\ttokio\tserial2\twebbrowser\tos_info\tselection\tstage_source\tdetail\n' > "$output"
 
 while IFS= read -r ref; do
     [[ -z "$ref" ]] && continue
@@ -46,7 +46,7 @@ while IFS= read -r ref; do
     pin=$({ git -C "$repo" show "$commit:codex-rs/rust-toolchain.toml" 2>/dev/null || true; } |
         sed -nE 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"([^"]+)".*$/\1/p' | head -n 1)
     versions=()
-    for crate in ring security-framework mio tokio serial2 webbrowser; do
+    for crate in ring security-framework mio tokio serial2 webbrowser os_info; do
         versions+=("$(locked_versions "$crate" <<< "$lock")")
     done
 
@@ -72,7 +72,7 @@ while IFS= read -r ref; do
     git -C "$repo" worktree remove --force "$worktree" >/dev/null 2>&1 || rm -rf -- "$worktree"
     git -C "$repo" worktree prune >/dev/null 2>&1 || true
 
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
         "$ref" "$commit" "${pin:-}" "${versions[@]}" "${selection%;}" "$status" \
         "$(tr '\t\r\n' '   ' <<< "$detail")" >> "$output"
     printf '%s\t%s\n' "$ref" "$status" >&2

@@ -72,9 +72,9 @@ class MakeLatestRecipes(unittest.TestCase):
         self.write_tsv(
             self.layouts,
             ("ref", "commit", "rust_pin", "ring", "security_framework", "mio", "tokio",
-             "serial2", "webbrowser", "selection", "stage_source", "detail"),
+             "serial2", "webbrowser", "os_info", "selection", "stage_source", "detail"),
             [(ref, oid(ref, "commit"), pin, "0.17.14", "2.11.1,3.5.1", mio, "1.52.3",
-              "0.2.33", "1.2.4", selection, "ok", "")
+              "0.2.33", "1.2.4", "3.14.0", selection, "ok", "")
              for ref, _, pin, mio, selection in RELEASES],
         )
         self.write_tsv(
@@ -206,12 +206,12 @@ class MakeLatestRecipes(unittest.TestCase):
 
     def test_refuses_releases_it_cannot_describe(self) -> None:
         rows = [(ref, oid(ref, "commit"), pin, "0.17.14", "2.11.1,3.5.1", mio, "1.52.3",
-                 "0.2.33", "1.2.4", selection, "ok", "")
+                 "0.2.33", "1.2.4", "3.14.0", selection, "ok", "")
                 for ref, _, pin, mio, selection in RELEASES]
         header = ("ref", "commit", "rust_pin", "ring", "security_framework", "mio", "tokio",
-                  "serial2", "webbrowser", "selection", "stage_source", "detail")
+                  "serial2", "webbrowser", "os_info", "selection", "stage_source", "detail")
         cases = {
-            "did not stage": rows[0][:10] + ("failed", "patch does not apply"),
+            "did not stage": rows[0][:11] + ("failed", "patch does not apply"),
             "no patched toolchain for Rust 1.93.0": rows[0][:2] + ("1.93.0",) + rows[0][3:],
             "surveyed commit differs": (rows[0][0], "f" * 40) + rows[0][2:],
             "security-framework 2.11.1 is not locked": rows[0][:4] + ("3.5.1",) + rows[0][5:],

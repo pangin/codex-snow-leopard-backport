@@ -47,6 +47,38 @@ EXPECTED_PATCH_PATHS[NATIVE_ROOTS_PATCH] = EXPECTED_PATCH_PATHS[AUTORELEASE_PATC
 }
 
 
+# The part of the release's client builder that chooses the TLS stack, as
+# every release from 0.148 has it.
+CLIENT_BUILDER_TLS = """
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TlsBackend {
+    TransportDefault,
+    Rustls,
+}
+
+impl HttpClientBuilder {
+    fn base_reqwest_builder(self) -> reqwest::ClientBuilder {
+        let mut builder = reqwest::Client::builder();
+        if self.tls_backend == TlsBackend::Rustls || self.tls.client_identity.is_some() {
+            ensure_rustls_crypto_provider();
+            builder = builder.use_rustls_tls();
+        }
+        builder
+    }
+}
+
+impl Default for HttpClientBuilder {
+    fn default() -> Self {
+        Self {
+            request_logging: RequestLogging::Enabled,
+            tls_backend: TlsBackend::TransportDefault,
+            tls: HttpClientTlsConfig::default(),
+        }
+    }
+}
+"""
+
+
 def added_lines(patch: str) -> str:
     return "\n".join(
         line[1:]
@@ -254,11 +286,18 @@ class LatestModernPatchTests(unittest.TestCase):
         )
         builder = source / "http-client" / "src" / "client_builder.rs"
         builder.parent.mkdir(parents=True)
+        (builder.parent.parent / "Cargo.toml").write_text(
+            '[package]\nname = "codex-http-client"\n', encoding="utf-8"
+        )
         builder.write_text(
-            "TransportClient::new(inner, logging, headers)\n"
-            if modern
-            else "HttpClient::from_parts(inner, logging)\n",
+            (
+                "TransportClient::new(inner, logging, headers)\n"
+                if modern
+                else "HttpClient::from_parts(inner, logging)\n"
+            )
+            + CLIENT_BUILDER_TLS,
             encoding="utf-8",
+            newline=chr(10),
         )
         if modern:
             (builder.parent / "client_tls.rs").write_text(
@@ -299,6 +338,7 @@ class LatestModernPatchTests(unittest.TestCase):
                 "verification": "none",
                 "daemon_auto_start": "none",
                 "mio_waker": "none",
+                "default_tls": "rustls",
                 "native_probes": "none",
             },
             "modern": {
@@ -308,6 +348,7 @@ class LatestModernPatchTests(unittest.TestCase):
                 "verification": "none",
                 "daemon_auto_start": "none",
                 "mio_waker": "none",
+                "default_tls": "rustls",
                 "native_probes": "none",
             },
         }

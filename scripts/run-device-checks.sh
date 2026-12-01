@@ -136,6 +136,7 @@ upload "$remote_dir" "$candidate" \
     "$script_root/scripts/smoke-test-on-snow-leopard.sh" \
     "$script_root/scripts/test-tui-on-snow-leopard.sh" \
     "$script_root/scripts/test-login-on-snow-leopard.sh" \
+    "$script_root/scripts/test-api-reach-on-snow-leopard.sh" \
     "$script_root/scripts/test-completion-on-snow-leopard.sh" \
     "$script_root/scripts/install-on-snow-leopard.sh"
 remote_name=$(basename -- "$candidate")
@@ -201,6 +202,10 @@ run_check tui "sh '$remote_dir/test-tui-on-snow-leopard.sh' '$remote_binary'"
 # Opens the default browser once on the Mac and contacts the sign-in service;
 # it never completes a sign-in.
 run_check login "CODEX_SL_LOGIN_BROWSER='${CODEX_SL_LOGIN_BROWSER:-run}' sh '$remote_dir/test-login-on-snow-leopard.sh' '$remote_binary' '$version'"
+# One request to the API with a key that is not valid. No other check sends
+# one, and only this one shows whether a request leaves the Mac at all: the
+# service's refusal is the proof that it did.
+run_check reach "sh '$remote_dir/test-api-reach-on-snow-leopard.sh' '$remote_binary' '$version'"
 # The earliest releases have no `completion`; the smoke check lists what there is.
 if grep -Eq '^subcommands=(.* )?completion( |$)' "$log_dir/smoke.log"; then
     run_check completion "sh '$remote_dir/test-completion-on-snow-leopard.sh' '$remote_binary'"
