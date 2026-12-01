@@ -1,6 +1,6 @@
 {
   "schema": "codex-snow-leopard-recipe-v1",
-  "recipe_id": "latest-slf18-rust1.95.0-a9a39a28",
+  "recipe_id": "latest-slf18-rust1.95.0-29db7724",
   "family_id": "slf-18-3b4ffc69e815",
   "family_signature_sha256": "3b4ffc69e815b3dd3d8bc5f04edab695c6167c3c98b11fa32683d1dc1f6f3adc",
   "canary": {
@@ -19,7 +19,8 @@
     "snow_leopard_api_patch": "codex-snow-leopard-api-modern.patch",
     "rustls_auth_patch": "codex-snow-leopard-rustls-auth-modern.patch",
     "autorelease_patch": "codex-macos-autorelease-pool-native-roots.patch",
-    "verification": "cfg-rule"
+    "verification": "cfg-rule",
+    "mio_waker_patch": "mio-wake-twice-snow-leopard.patch"
   },
   "scripts": [
     {
@@ -57,6 +58,10 @@
     {
       "path": "scripts/stage-latest-release.sh",
       "sha256": "cae3476b598bdd24874afcb7be599bb057a370e8b32892796a0e414ba38a9160"
+    },
+    {
+      "path": "scripts/stage-latest-waker-release.sh",
+      "sha256": "6ee530b2577e2abcfef49720822b047d7a14c0301e036c7c3680c7556ea4035b"
     },
     {
       "path": "scripts/verify-snow-leopard-binary.sh",
@@ -491,6 +496,10 @@
     {
       "path": "patches/latest/webbrowser/tests/test_windows.rs",
       "sha256": "b6134f55bc395daf85664481a3fddb4ed54bc5d234a0a8b284bf88290b629307"
+    },
+    {
+      "path": "patches/mio-waker/mio-wake-twice-snow-leopard.patch",
+      "sha256": "71b64f17e02db9b51ec71e14c2eb51e9505d1b79b4ff3340dd5eb1a79393c330"
     },
     {
       "path": "patches/security-framework/src/secure_transport.rs",

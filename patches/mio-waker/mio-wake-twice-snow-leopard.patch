@@ -1,0 +1,29 @@
+diff --git a/src/sys/unix/selector/kqueue.rs b/src/sys/unix/selector/kqueue.rs
+--- a/src/sys/unix/selector/kqueue.rs
++++ b/src/sys/unix/selector/kqueue.rs
+@@ -268,8 +268,24 @@
+         );
+         kevent.fflags = libc::NOTE_TRIGGER;
+ 
++        // Mac OS X 10.6 does not trigger an EVFILT_USER event in the change
++        // that adds it: NOTE_TRIGGER only takes effect on an event that
++        // already exists. Sent once, this change reaches the poller every
++        // other time: one call leaves an untriggered event behind, the next
++        // triggers it, and its delivery removes it again. Sent twice in one
++        // call, the second change always finds an event to trigger. On a
++        // system where the first change already triggers, the second changes
++        // nothing.
++        let changes = [kevent, kevent];
+         let kq = self.kq.as_raw_fd();
+-        syscall!(kevent(kq, &kevent, 1, ptr::null_mut(), 0, ptr::null()))?;
++        syscall!(kevent(
++            kq,
++            changes.as_ptr(),
++            changes.len() as Count,
++            ptr::null_mut(),
++            0,
++            ptr::null()
++        ))?;
+         Ok(())
+     }
+ }
