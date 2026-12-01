@@ -9,3 +9,4 @@ rust-v0.42.0	6919cf732c15b32ae75b98993e5a62c123025c64f4ee18f37fae5b7d52acb5e5	ve
 rust-v0.41.0	037726025e4830dca7700f501197d6f6a4bcb6f276417284456de968561b530b	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; API request answered over HTTPS; on the Mac, 2026-12-01
 rust-v0.23.0	2fc98e3f4593aeba68daef15a1aabb31ea09ee4323a820f731b2417843c446bd	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; API request answered over HTTPS; on the Mac, 2026-12-01
 rust-v0.21.0	bd8243ced14b811f4b5291c4dd9901f1a656907a46e11ab22d9a26db94148d10	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; API request answered over HTTPS; on the Mac, 2026-12-01
+rust-v0.11.0	4a5dd85f1a52480228896a3aab1c00cb9b89415b1d0de63a1d6a377489e05eee	version; help; terminal UI (first screen); completion; sign-in checks: status, API key; API request answered over HTTPS; on the Mac, 2026-12-01

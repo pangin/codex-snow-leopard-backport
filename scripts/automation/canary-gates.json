@@ -43,6 +43,27 @@
       "tag_object": "fc3036dba44468096953f0e832f3fecd3adc0228"
     },
     {
+      "binary_sha256": "4a5dd85f1a52480228896a3aab1c00cb9b89415b1d0de63a1d6a377489e05eee",
+      "canary_ref": "rust-v0.11.0",
+      "commit": "c3e5de0e13a6013a5e4af25e853282065c74f2c1",
+      "family_id": "slf-02-52eca26f8470",
+      "family_signature_sha256": "52eca26f847035b7199b01af631a5946c7f0156701c280699ae79da966b7f67e",
+      "gate_digest": "4623fb5164f7c88fe33c0843de3bd9f9b08309ebbf39face19be041133aed917",
+      "recipe_digest": "6b4948eaadd942cf4506050b2bf9e390e8446a62ad88ccdbf38f95d095d201e1",
+      "recipe_id": "older-slf02-1949c383",
+      "runtime_evidence_sha256": "2ff76dc5f8df5c075a82cc9dc6e8afdb904fb48dc9281afa58b7aedda7b6b2fd",
+      "runtime_host": {
+        "architecture": "i386",
+        "authenticated": true,
+        "machine_id": "00000000-0000-1000-8000-0016CB91E972",
+        "os_build": "10K549",
+        "os_version": "10.6.8",
+        "physical": true
+      },
+      "status": "ready",
+      "tag_object": "4d96c378cf72b73a388ae5a42cfbba4fc6f44a7f"
+    },
+    {
       "binary_sha256": "2fc98e3f4593aeba68daef15a1aabb31ea09ee4323a820f731b2417843c446bd",
       "canary_ref": "rust-v0.23.0",
       "commit": "29a40864dce65369f9aa144d2751586feb245a13",
