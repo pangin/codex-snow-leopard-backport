@@ -480,9 +480,11 @@ def load_recipes(registry_path: Path, repo_root: Path) -> dict[str, dict[str, An
     if raw["schema_version"] != SCHEMA_VERSION or not isinstance(raw["recipes"], list):
         raise GateImportError("recipe registry: unsupported schema")
 
+    # The registry's own rule, as the router applies it: a family may have
+    # several recipes as long as no release is listed by two of them. Each
+    # recipe's canary is one of its releases, so canaries are then distinct.
     recipes: dict[str, dict[str, Any]] = {}
-    signatures: set[str] = set()
-    family_ids: set[str] = set()
+    listed_refs: dict[str, set[str]] = {}
     canary_refs: set[str] = set()
     for index, item in enumerate(raw["recipes"]):
         try:
@@ -491,15 +493,17 @@ def load_recipes(registry_path: Path, repo_root: Path) -> dict[str, dict[str, An
             raise GateImportError(f"recipe registry: {exc}") from exc
         if recipe["recipe_id"] in recipes:
             raise GateImportError("recipe registry: duplicate recipe_id")
-        if recipe["family_signature_sha256"] in signatures:
-            raise GateImportError("recipe registry: duplicate family signature")
-        if recipe["family_id"] in family_ids:
-            raise GateImportError("recipe registry: duplicate family_id")
+        family_refs = listed_refs.setdefault(recipe["family_signature_sha256"], set())
+        overlap = family_refs.intersection(recipe["supported_refs"])
+        if overlap:
+            raise GateImportError(
+                "recipe registry: overlapping supported_refs for family signature: "
+                f"{sorted(overlap)}"
+            )
+        family_refs.update(recipe["supported_refs"])
         if recipe["canary_ref"] in canary_refs:
             raise GateImportError("recipe registry: duplicate canary ref")
         recipes[recipe["recipe_id"]] = recipe
-        signatures.add(recipe["family_signature_sha256"])
-        family_ids.add(recipe["family_id"])
         canary_refs.add(recipe["canary_ref"])
     return recipes
 

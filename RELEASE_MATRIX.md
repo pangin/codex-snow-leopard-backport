@@ -60,13 +60,16 @@ A build counts for a release only when it was made with the recipe the
 registry names today. Builds made with an earlier version of a recipe stay in
 the ledger as history.
 
-On 2026-12-01 every final release routes to a recipe (186 wait for a physical
-canary, `rust-v0.11.0` is ready), and the table reads:
+On 2026-12-01 every final release routes to a recipe. Six recipes have a
+physical canary and route their releases as `ready`: the one of
+`rust-v0.172.0`, four older ones (canaries `rust-v0.4.0`, `rust-v0.10.0`,
+`rust-v0.21.0`, `rust-v0.23.0`) and the reviewed recipe of `rust-v0.11.0`.
+The table reads:
 
 | Releases | State |
 | ---: | --- |
-| 42 | 0.149.0 to 0.172.0, latest track. The eight newest, `rust-v0.172.0` down to `rust-v0.167.1`, are built and statically verified; the batch is building the others, newest first. `rust-v0.155.1` also has the earlier binary that is installed on the Mac |
-| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 24 recipes. All stage against their own commits and one release of every layout type-checks (below). The track kept changing until then, so the few builds made earlier (`rust-v0.2.0`, `rust-v0.3.0`) belong to earlier versions of their recipes and are history; each was built twice, in different directories, with identical results (`1c0a7df3...54c0f` and `1d353804...0a14bc`). The final recipes give other digests for the same releases, because the archive of compatibility entry points gained one object and its digest is part of the final crate's metadata. The batch for this track started on 2026-12-01 with the final recipes, oldest release first; `rust-release-status.tsv` has what it has built. `rust-v0.4.0` is complete on the Mac with the earlier binary |
+| 42 | 0.149.0 to 0.172.0, latest track. `rust-v0.172.0` is built, passed every device check and is installed on the Mac. The other 41 are not built with the current recipes: the first device run of 0.172.0 found three faults (README, "What the kit changes"), every recipe of the track changed with their fixes, and the ten builds made before that (0.165.0 to 0.172.0) are history. The batch builds the track again, newest first. `rust-v0.155.1` also has the earlier binary that was the Mac's default until 2026-12-01 |
+| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 24 recipes. All stage against their own commits and one release of every layout type-checks (below). The batch for 0.2.0 to 0.98.0 has built 0.2.0 to 0.26.0 so far, and each of those 22 binaries passed the device checks that apply to its release. The releases from 0.99.0 need the large memory slot and follow the latest track |
 | 1 | `rust-v0.11.0`: rebuilt and statically verified through its reviewed recipe; the earlier binary is complete on the Mac |
 
 What the older track has been checked with, each for i686-apple-darwin with
@@ -103,7 +106,7 @@ final reinventory or transfer evidence to other refs in the same family.
 
 | Ref | Family | Highest validated stage | Exact binary SHA-256 | Remaining gates |
 | --- | --- | --- | --- | --- |
-| `rust-v0.172.0` | `slf-18-3b4ffc69e815` | `static_verified` on 2026-11-30: locked cross-build with patched Rust 1.99.1 and static verification. Not yet run on the Mac | `2f582d688ccaaa6f4e83a3c39dd8f69608d92fbfc2d59661a31aa443e26a6fe6` (recipe `latest-slf18-rust1.99.1-832da956`) | Version, help and functional probes on the physical Mac, then installation |
+| `rust-v0.172.0` | `slf-18-3b4ffc69e815` | `complete` on 2026-12-01: locked cross-build with patched Rust 1.99.1, static verification, and on the physical Mac the probes, version, help, terminal UI, sign-in and completion checks. Installed as the default `codex` | `5ed7bbb050e7e0dc21b7ff531ce3b8320f527799ed13b0ca0bf7910677bdd950` (recipe `latest-slf18-rust1.99.1-3e769783`) | None for this physical ref. Signing in to an account is the owner's step |
 | `rust-v0.155.1` | `slf-15-52b2a119ea50` | `complete`: locked build, static verification, and authenticated version/help/functional probes on physical Mac OS X 10.6.8 | `a25c392d1bc5f45674575bbb8504ae12491e42c778b672c6ccdae5d33f1681d8` | None for this physical ref |
 | `rust-v0.4.0` | `slf-01-ab6914c92c1f` | `complete`: provenance-bound byte-identical rebuild, static verification, and authenticated version/help/functional probes on physical Mac OS X 10.6.8 | `e699bd2303e91afa8eda626a1f59ac8a5ff5a125982bb9215e60a40bdf7ecb3b` | None for this physical ref |
 | `rust-v0.11.0` | `slf-02-52eca26f8470` | `complete`: recipe-bound byte-identical locked/offline rebuild, static verification, and authenticated i386 version/help/functional probes on physical Mac OS X 10.6.8 | `e4012df44e482b4f0ad90ef7cb15983fea08ba912085d2945d17e523899d6847` | None for this physical ref |
@@ -133,7 +136,7 @@ Each row in the generated TSV must contain:
 | `runtime_host` | Real Snow Leopard machine identity and OS build |
 | `version_status` | `codex --version` exited zero and matched the ref version |
 | `help_status` | `codex --help` exited zero with nonempty output |
-| `functional_status` | Version-appropriate noninteractive functional probe |
+| `functional_status` | Version-appropriate functional probes: the terminal UI started in a pseudo-terminal, shown its first screen and left again, and shell completion where the release has it |
 | `log_paths` | Immutable build and runtime logs for the row |
 
 No row may be marked complete from `cargo check`, a successful link alone, another tag at the same commit, or emulation-only execution. Exact-commit deduplication can reuse compilation artifacts, but every physical ref must still have an explicit row and version-output evidence.

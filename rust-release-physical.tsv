@@ -1,4 +1,26 @@
 ref	binary_sha256	note
-rust-v0.155.1	a25c392d1bc5f45674575bbb8504ae12491e42c778b672c6ccdae5d33f1681d8	version, help and sign-in checks on the Mac, 2026-09; installed
+rust-v0.172.0	5ed7bbb050e7e0dc21b7ff531ce3b8320f527799ed13b0ca0bf7910677bdd950	version; help; terminal UI (sign-in menu, device-code screen); completion; sign-in checks: status, API key, browser callback wait, device authorisation polling; on the Mac, 2026-12-01
+rust-v0.155.1	a25c392d1bc5f45674575bbb8504ae12491e42c778b672c6ccdae5d33f1681d8	version, help and sign-in checks on the Mac, 2026-09; the default codex until 2026-12-01, kept on the builder for rollback
+rust-v0.26.0	769a4a745b6e01e8e6a4a8727bc6173773ff9aeb33089817d4d0dda4d0cd580f	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; on the Mac, 2026-12-01
+rust-v0.25.0	b73942ad3c73f72f9fd5f944d60da1bb3268b75a0eae10def6d2251312f9a22f	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; on the Mac, 2026-12-01
+rust-v0.24.0	7fe4bcf13265150801f81d55f6b80155d8bf7164665bb27f050e9e48d8f85c58	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; on the Mac, 2026-12-01
+rust-v0.23.0	4f70738827b80e2da325319146bcc87cd69b54d152e33253c69b4e85dfdb3332	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; on the Mac, 2026-12-01
+rust-v0.22.0	f744aea18cf48922b368eb4a43906889f67ebc2b1edd2ff9bf99d97ce715ac7c	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; on the Mac, 2026-12-01
+rust-v0.21.0	ca499b11c597392164bd2e87692a7a7b9d249f82d992a7d8a152ec209cd10483	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; on the Mac, 2026-12-01
+rust-v0.20.0	0a08eb99652213c592972831c7038408951454d6a6d8b25dd738bc87583d8447	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; on the Mac, 2026-12-01
+rust-v0.19.0	f8811aef158616ef6c53f6f999022f8fffcccf6ad17534020a78fa4cfa77431b	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; on the Mac, 2026-12-01
+rust-v0.16.0	f6f1fdbccd6d6d43ea8e825639871e47f6bdacd299353582eda10cfd2ddea3ab	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; on the Mac, 2026-12-01
+rust-v0.15.0	948075c796b3c4eff35ccbfa0cdc3b1c6ff7baab1d8163a95f5d20419f0b2bdb	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; on the Mac, 2026-12-01
+rust-v0.14.0	103b32c87f5c5f396016721f76f9e3ea9fc9fbba56b579b2327d3dba00a3ae17	version; help; terminal UI (first screen); completion; sign-in checks: status, API key; on the Mac, 2026-12-01
+rust-v0.13.0	35763b5b2301c4cc8c1014b9c7ecc69633bf319c9db9567de886cf24d90c5a75	version; help; terminal UI (first screen); completion; sign-in checks: status, API key; on the Mac, 2026-12-01
+rust-v0.12.0	2bb8dc71abb3eb9f3452b7f94e82cafce0e286084eb66f7da27196eb9b62ff4b	version; help; terminal UI (first screen); completion; sign-in checks: status, API key; on the Mac, 2026-12-01
 rust-v0.11.0	e4012df44e482b4f0ad90ef7cb15983fea08ba912085d2945d17e523899d6847	version, help and completion checks on the Mac, 2026-09
-rust-v0.4.0	e699bd2303e91afa8eda626a1f59ac8a5ff5a125982bb9215e60a40bdf7ecb3b	version, help and completion checks on the Mac, 2026-09
+rust-v0.10.0	148440aae24fe5f6a048e465eacd5a6f629160975035045e6c4eeb01010da650	version; help; terminal UI (login notice); completion; on the Mac, 2026-12-01
+rust-v0.9.0	e6495b68b626c9973425eff789991fc3dbd5ee8578291199b4005d20a5d970ab	version; help; terminal UI (login notice); completion; on the Mac, 2026-12-01
+rust-v0.8.0	dd99040bd1b6e49665860ccd09ecf448cfc13e195013edf1e473554a6c805be7	version; help; terminal UI (login notice); completion; on the Mac, 2026-12-01
+rust-v0.7.0	c1322a191411b34132380cc1d27b10397ed3df56bb65e7452bbaeb66582e3e8f	version; help; terminal UI (login notice); completion; on the Mac, 2026-12-01
+rust-v0.6.0	e905238b00fd0c71c1d36f91d5eb65da410de06500b7a10b409ed36986085fc4	version; help; terminal UI (login notice); completion; on the Mac, 2026-12-01
+rust-v0.5.0	4703755011b16f82df80b947020cc599aef12e2a2cadd8ef4d5a0223c9a4c57a	version; help; terminal UI (login notice); completion; on the Mac, 2026-12-01
+rust-v0.4.0	2b55dc058098ae6ef6fc505d9393db4d3618ad8525883a0b760bb5c015b528d7	version; help; terminal UI (login notice); completion; on the Mac, 2026-12-01
+rust-v0.3.0	0ad37a2e80c5673149df40c7c4634239da835284c35667fc203a25fa8a70c50c	version; help; terminal UI (login notice); no completion subcommand; on the Mac, 2026-12-01
+rust-v0.2.0	8265716d56ef3bd22a8b1ce2230ff6522546f3c44731fea1263c5f5967207be0	version; help; terminal UI (login notice); no completion subcommand; on the Mac, 2026-12-01

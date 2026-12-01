@@ -265,6 +265,43 @@ class PhysicalCanaryGateImporterTests(unittest.TestCase):
             routed["routes"][0]["canary_gate_digest"], gate["gate_digest"]
         )
 
+    def sibling_recipe(self, ref: str) -> dict[str, object]:
+        """A second recipe of the same family, written for another release."""
+        sibling_id = f"{RECIPE_ID}-sibling"
+        manifest = dict(self.manifest)
+        manifest["recipe_id"] = sibling_id
+        manifest["canary"] = {"ref": ref, "tag_object": "7" * 40, "commit": "8" * 40}
+        manifest_path = self.repo / "scripts" / "recipes" / sibling_id / "recipe.json"
+        self.write_json(manifest_path, manifest)
+        recipe = dict(self.recipe)
+        recipe.update(
+            recipe_id=sibling_id,
+            manifest_path=f"scripts/recipes/{sibling_id}/recipe.json",
+            recipe_digest=file_sha256(manifest_path),
+            canary_ref=ref,
+            supported_refs=[ref],
+        )
+        return recipe
+
+    def test_a_family_may_have_several_recipes_for_different_releases(self) -> None:
+        self.write_json(self.registry, {
+            "schema_version": 1,
+            "recipes": [self.recipe, self.sibling_recipe("rust-v0.12.0")],
+        })
+        result = self.run_import()
+        self.assertEqual(result["imported_gate_count"], 1)
+        gates = json.loads(self.gates.read_text(encoding="utf-8"))["gates"]
+        # The gate unlocks the recipe whose canary ran, not its sibling.
+        self.assertEqual([gate["recipe_id"] for gate in gates], [RECIPE_ID])
+
+    def test_two_recipes_may_not_list_the_same_release(self) -> None:
+        sibling = self.sibling_recipe("rust-v0.12.0")
+        sibling["supported_refs"] = sorted([CANARY_REF, "rust-v0.12.0"])
+        self.write_json(self.registry, {"schema_version": 1, "recipes": [self.recipe, sibling]})
+        with self.assertRaisesRegex(importer.GateImportError, "overlapping supported_refs"):
+            self.run_import()
+        self.assertEqual(self.gates.read_bytes(), self.initial_gate_bytes)
+
     def test_replay_is_idempotent_and_output_is_byte_deterministic(self) -> None:
         first = self.run_import(self.receipt_path, self.receipt_path)
         first_bytes = self.gates.read_bytes()
