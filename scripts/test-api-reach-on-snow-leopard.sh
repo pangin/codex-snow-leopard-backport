@@ -10,6 +10,14 @@
 # means the request never left. Nothing of the owner's own profile is read
 # or written, and nothing here can sign in.
 #
+# A release can also say nothing at all: rust-v0.23.0 answers a refused key by
+# asking again at once, without an end and without a word (its request loop
+# continues on a 401 before it looks at its retry limit; 0.24.0 has the
+# limit). There the answer is read from the line the client itself logs for
+# each response when it is asked to, and Codex is stopped as soon as that
+# line is there. Any other release that stays silent until the limit is
+# asked once more in the same way.
+#
 #   test-api-reach-on-snow-leopard.sh /path/to/codex expected-version
 set -eu
 # What Codex prints is read as bytes, whatever the session's locale is.
@@ -82,10 +90,10 @@ fail_with_output() {
     echo "$message" >&2
     if [ -s "$output_file" ]; then
         if redact <"$output_file" | grep -E -i 'error|status|warning|retry|reconnect' >/dev/null; then
-            redact <"$output_file" | grep -E -i 'error|status|warning|retry|reconnect' | head -12 >&2
+            redact <"$output_file" | grep -E -i 'error|status|warning|retry|reconnect' | cut -c1-300 | head -12 >&2
         else
             # Nothing that looks like a failure: show how it ended instead.
-            redact <"$output_file" | tail -n 6 >&2
+            redact <"$output_file" | cut -c1-300 | tail -n 6 >&2
         fi
     fi
     exit 1
@@ -144,38 +152,75 @@ if grep -Fq -- '--skip-git-repo-check' "$exec_help"; then
     skip_git_check=--skip-git-repo-check
 fi
 
+# One request: run_request OUTPUT LOG STOP. LOG is a logging filter for Codex
+# or nothing. With STOP, Codex is stopped as soon as its output has a line
+# that matches it; otherwise it runs until it ends or the limit is reached.
 # env execs Codex in place, so $! is the process to stop; 10.6 has no pkill.
+run_request() {
+    request_out=$1
+    request_log=$2
+    request_stop=$3
+    cd "$work"
+    # shellcheck disable=SC2086  # the flag and the filter are one word or nothing
+    env -i \
+        PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+        HOME="$home" \
+        CODEX_HOME="$home/.codex" \
+        TMPDIR="$tmp_base" \
+        LANG=C \
+        LC_ALL=C \
+        "$key_environment" \
+        ${request_log:+"RUST_LOG=$request_log"} \
+        "$binary" exec $skip_git_check "Say hi" </dev/null >"$request_out" 2>&1 &
+    active_pid=$!
+    waited=0
+    while [ "$waited" -lt "$limit" ] && kill -0 "$active_pid" >/dev/null 2>&1; do
+        if [ -n "$request_stop" ] && grep -Eq "$request_stop" "$request_out" 2>/dev/null; then
+            break
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+    if kill -0 "$active_pid" >/dev/null 2>&1; then
+        ended=stopped
+        stop_active
+    else
+        ended=exited
+        wait "$active_pid" >/dev/null 2>&1 || true
+        active_pid=
+    fi
+}
+
+# What the client logs for each response when it is asked to:
+# "... TRACE codex_core::client: Response status: 401 Unauthorized, ...".
+trace_filter='error,codex_core::client=trace'
+trace_line='TRACE codex_core::client: '
+trace_status="${trace_line}Response status: [0-9][0-9][0-9]"
+# The status of the first response in a trace, or nothing.
+traced_status() {
+    sed -n -E "s/.*${trace_line}Response status: ([0-9][0-9][0-9]).*/\\1/p" "$1" | head -n 1
+}
+
+# The releases that are known to say nothing about a refused key.
+silent_on_refusal=no
+case "$expected_version" in
+    0.23.0) silent_on_refusal=yes ;;
+esac
+
 exec_out="$suite_root/exec.out"
-cd "$work"
-# shellcheck disable=SC2086  # the flag is one word or nothing
-env -i \
-    PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-    HOME="$home" \
-    CODEX_HOME="$home/.codex" \
-    TMPDIR="$tmp_base" \
-    LANG=C \
-    LC_ALL=C \
-    "$key_environment" \
-    "$binary" exec $skip_git_check "Say hi" </dev/null >"$exec_out" 2>&1 &
-active_pid=$!
-waited=0
-while [ "$waited" -lt "$limit" ] && kill -0 "$active_pid" >/dev/null 2>&1; do
-    sleep 1
-    waited=$((waited + 1))
-done
-if kill -0 "$active_pid" >/dev/null 2>&1; then
-    ended=stopped
-    stop_active
+if [ "$silent_on_refusal" = yes ]; then
+    run_request "$exec_out" "$trace_filter" "$trace_status"
 else
-    ended=exited
-    wait "$active_pid" >/dev/null 2>&1 || true
-    active_pid=
+    run_request "$exec_out" "" ""
 fi
 
+# A trace has the whole request in it: text that is not Codex's own words.
+plain="$suite_root/exec.plain"
+grep -v "$trace_line" "$exec_out" >"$plain" || true
 redacted="$suite_root/exec.redacted"
-redact <"$exec_out" >"$redacted"
+redact <"$plain" >"$redacted"
 runtime_faults='__NSAutoreleaseNoPool|unrecognized selector|Terminating app|uncaught exception|dyld:|Library not loaded|Symbol not found|Illegal instruction|Bus error|Segmentation fault'
-if grep -Eiq "$runtime_faults" "$exec_out"; then
+if grep -Eiq "$runtime_faults" "$plain"; then
     echo "legacy macOS runtime fault detected" >&2
     # The same message can come many times: each is shown once, with its count.
     grep -Ei "$runtime_faults" "$redacted" | sed -E 's/^[0-9TZ:. -]+ //; s/0x[0-9a-fA-F]+/0x.../g' |
@@ -204,17 +249,37 @@ if [ "$https_answer" = none ] && [ "$websocket_answer" = none ] &&
 fi
 transport_errors=$(grep -Eic 'error sending request|waiting for network' "$redacted" || true)
 
+# Where Codex itself said nothing, the client's trace says what came back.
+answer_source=output
+traced=
+if [ "$https_answer" = none ] && [ "$websocket_answer" = none ] && [ "$transport_errors" = 0 ]; then
+    if [ "$silent_on_refusal" = yes ]; then
+        traced=$(traced_status "$exec_out")
+    elif [ "$ended" = stopped ]; then
+        run_request "$suite_root/exec-trace.out" "$trace_filter" "$trace_status"
+        traced=$(traced_status "$suite_root/exec-trace.out")
+    fi
+    if [ "$traced" = 401 ]; then
+        https_answer=401
+        answer_source=client-trace
+    fi
+fi
+
 echo "version=$expected_version"
 echo "key_given=$key_given"
 echo "request_seconds=$waited"
 echo "request_ended=$ended"
 echo "https_answer=$https_answer"
+echo "https_answer_source=$answer_source"
 echo "websocket_answer=$websocket_answer"
 echo "transport_error_lines=$transport_errors"
 if [ "$https_answer" != 401 ]; then
     if grep -Eiq 'error sending request' "$redacted" || grep -Eiq 'waiting for network' "$redacted"; then
-        fail_with_output "the HTTPS client did not reach the service: the request failed before it was sent" "$exec_out"
+        fail_with_output "the HTTPS client did not reach the service: the request failed before it was sent" "$plain"
     fi
-    fail_with_output "no answer from the service to an HTTPS request within $limit seconds" "$exec_out"
+    if [ -n "$traced" ]; then
+        fail_with_output "the service answered the HTTPS client with status $traced, not with a refusal of the key" "$plain"
+    fi
+    fail_with_output "no answer from the service to an HTTPS request within $limit seconds" "$plain"
 fi
 echo "test-api-reach-on-snow-leopard: PASS"

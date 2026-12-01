@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -20,7 +21,7 @@ KEY_TEXT = ("Incorrect API key provided: sk-codex-****************************al
 # A stand-in for codex. What `exec` prints, and whether it ends, is the test's.
 STAND_IN = """#!/bin/sh
 case "$1" in
-    --version) echo "codex-cli 0.172.0" ;;
+    --version) echo "codex-cli @VERSION@" ;;
     login)
         case "$*" in
             *--help*) printf 'Usage: codex login [OPTIONS]@NL@      --with-api-key  Read the key from stdin@NL@' ;;
@@ -29,7 +30,12 @@ case "$1" in
     exec)
         case "$*" in
             *--help*) echo "      --skip-git-repo-check" ;;
-            *) cat "@OUTPUT@"; @THEN@ ;;
+            *) if [ -n "${RUST_LOG:-}" ]; then
+                   echo "$RUST_LOG" >> "@OUTPUT@.filters"; cat "@OUTPUT@.trace"
+               else
+                   cat "@OUTPUT@"
+               fi
+               @THEN@ ;;
         esac ;;
     *) echo "unexpected: $*" >&2; exit 64 ;;
 esac
@@ -61,37 +67,61 @@ NEVER_SENT = NEWLINE.join((
 ANSWERED_WITHOUT_URL = (
     'ERROR: unexpected status 401 Unauthorized: {"error": {"message": "' + KEY_TEXT + '"}}'
 )
+# What rust-v0.23.0 printed on the Mac for two minutes: it asks again at once
+# whenever its key is refused, and says nothing.
+SILENT = NEWLINE.join(("sandbox: read-only", "--------", "User instructions:", "Say hi"))
+# The same request with the client's trace. The request itself is in it.
+TRACED_REFUSAL = NEWLINE.join((
+    SILENT,
+    "2026-12-01T22:20:30.123456Z TRACE codex_core::client: POST to https://api.openai.com/v1/responses: "
+    '{"instructions":"If a tool ends with Segmentation fault, say so.","input":"sk-codex-not-a-key"}',
+    "2026-12-01T22:20:31.000001Z TRACE codex_core::client: Response status: 401 Unauthorized, request-id: req_1",
+    "2026-12-01T22:20:31.200001Z TRACE codex_core::client: Response status: 401 Unauthorized, request-id: req_2",
+))
+FOREVER = "while :; do sleep 1; done"
 
 
 @unittest.skipUnless(shutil.which("sh"), "needs a POSIX shell")
 class ApiReach(unittest.TestCase):
     def check(self, output: str, then: str = "exit 1", limit: str = "20",
-              relative: bool = False) -> subprocess.CompletedProcess[str]:
+              relative: bool = False, trace: str | None = None,
+              version: str = "0.172.0") -> subprocess.CompletedProcess[str]:
+        """Run the check on a stand-in. ``trace`` is what it prints when it is asked to log."""
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         base = Path(directory.name)
         printed = base / "exec-output.txt"
         printed.write_text(output + NEWLINE, encoding="utf-8", newline=NEWLINE)
+        (base / "exec-output.txt.trace").write_text(
+            (output if trace is None else trace) + NEWLINE, encoding="utf-8", newline=NEWLINE)
+        self.filters = base / "exec-output.txt.filters"
         binary = base / "codex"
         binary.write_text(
             STAND_IN.replace("@NL@", chr(92) + "n").replace("@OUTPUT@", printed.as_posix())
-            .replace("@THEN@", then),
+            .replace("@THEN@", then).replace("@VERSION@", version),
             encoding="utf-8", newline=NEWLINE,
         )
         binary.chmod(0o755)
         return subprocess.run(
-            ["sh", CHECK.as_posix(), "codex" if relative else binary.as_posix(), "0.172.0"],
+            ["sh", CHECK.as_posix(), "codex" if relative else binary.as_posix(), version],
             env=os.environ | {"TMPDIR": base.as_posix(), "CODEX_SL_REACH_LIMIT": limit},
             cwd=base if relative else None,
             capture_output=True, text=True, check=False,
         )
 
+    def asked_to_log(self) -> list[str]:
+        """The logging filters the stand-in was started with, one per request."""
+        return self.filters.read_text(encoding="utf-8").split() if self.filters.exists() else []
+
     def test_an_answer_to_the_https_client_passes(self) -> None:
         result = self.check(ANSWERED_ON_BOTH)
         self.assertEqual(result.returncode, 0, result.stderr)
-        for line in ("key_given=stdin", "https_answer=401", "websocket_answer=401",
-                     "transport_error_lines=0", "test-api-reach-on-snow-leopard: PASS"):
+        for line in ("key_given=stdin", "https_answer=401", "https_answer_source=output",
+                     "websocket_answer=401", "transport_error_lines=0",
+                     "test-api-reach-on-snow-leopard: PASS"):
             self.assertIn(line + NEWLINE, result.stdout)
+        # Codex said it itself: it was not asked to log anything.
+        self.assertEqual(self.asked_to_log(), [])
 
     def test_a_binary_named_relative_to_the_current_directory_is_still_found(self) -> None:
         # The device run names the candidate relative to the home directory,
@@ -130,6 +160,51 @@ class ApiReach(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("request_ended=stopped" + NEWLINE, result.stdout)
         self.assertIn("no answer from the service to an HTTPS request within 3 seconds", result.stderr)
+
+    def test_a_release_that_says_nothing_about_a_refusal_is_read_from_its_clients_trace(self) -> None:
+        # rust-v0.23.0 would go on asking for as long as it is left to.
+        result = self.check(SILENT, then=FOREVER, trace=TRACED_REFUSAL, version="0.23.0", limit="40")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for line in ("https_answer=401", "https_answer_source=client-trace", "request_ended=stopped",
+                     "transport_error_lines=0", "test-api-reach-on-snow-leopard: PASS"):
+            self.assertIn(line + NEWLINE, result.stdout)
+        # It is asked once, with the trace, and stopped at the first response.
+        self.assertEqual(self.asked_to_log(), ["error,codex_core::client=trace"])
+        seconds = int(re.search(r"request_seconds=([0-9]+)", result.stdout).group(1))
+        self.assertLess(seconds, 20)
+
+    def test_what_a_request_carries_is_not_read_as_codex_speaking(self) -> None:
+        # The traced request has the words of a runtime fault and a key-like
+        # string in it; neither is Codex's own, and neither is shown.
+        result = self.check(SILENT, then=FOREVER, trace=TRACED_REFUSAL, version="0.23.0", limit="40")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("legacy macOS runtime fault", result.stderr)
+        self.assertNotIn("sk-codex", result.stdout + result.stderr)
+
+    def test_any_other_release_that_stays_silent_is_asked_once_more_with_the_trace(self) -> None:
+        result = self.check(SILENT, then=FOREVER, trace=TRACED_REFUSAL, limit="3")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("https_answer=401" + NEWLINE, result.stdout)
+        self.assertIn("https_answer_source=client-trace" + NEWLINE, result.stdout)
+        self.assertEqual(self.asked_to_log(), ["error,codex_core::client=trace"])
+
+    def test_a_trace_with_another_status_is_no_refusal_of_the_key(self) -> None:
+        other = TRACED_REFUSAL.replace("401 Unauthorized", "503 Service Unavailable")
+        result = self.check(SILENT, then=FOREVER, trace=other, limit="3")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("https_answer=none" + NEWLINE, result.stdout)
+        self.assertIn("the service answered the HTTPS client with status 503", result.stderr)
+        self.assertNotIn("PASS", result.stdout)
+
+    def test_silence_in_the_trace_as_well_is_no_answer(self) -> None:
+        result = self.check(SILENT, then=FOREVER, trace=SILENT, limit="3")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("no answer from the service to an HTTPS request within 3 seconds", result.stderr)
+        # A request that failed before it was sent is not asked again.
+        never = self.check(NEVER_SENT, then=FOREVER, limit="3")
+        self.assertEqual(never.returncode, 1, never.stdout)
+        self.assertIn("the request failed before it was sent", never.stderr)
+        self.assertEqual(self.asked_to_log(), [])
 
     def test_nothing_it_prints_has_the_key_or_a_whole_url_in_it(self) -> None:
         for output in (ANSWERED_ON_BOTH, WEBSOCKET_ONLY, NEVER_SENT):
