@@ -1,12 +1,12 @@
 {
   "schema": "codex-snow-leopard-recipe-v1",
-  "recipe_id": "latest-slf15-rust1.95.0-28780ceb",
-  "family_id": "slf-15-52b2a119ea50",
-  "family_signature_sha256": "52b2a119ea50721706f8ad8b0135c5d6a3a54332ca38502cccfdd4f3137c6d96",
+  "recipe_id": "latest-slf17-rust1.95.0-ad76a05a",
+  "family_id": "slf-17-fcb79d629907",
+  "family_signature_sha256": "fcb79d629907c7cc277e48fb0b6b4651b322c092828d62ae1a125105b813c9cd",
   "canary": {
-    "ref": "rust-v0.154.0",
-    "tag_object": "36eab01061df3cde5f95ec20a526777b430091ba",
-    "commit": "6b9826e3aa83b1a5947db50f4332cb9c65f1b340"
+    "ref": "rust-v0.156.1",
+    "tag_object": "81e8e29b2956dfe9b092c63953a9ed282781e77c",
+    "commit": "b412ff32c417f855c2b2d1581b77058eed87c84b"
   },
   "target": {
     "triple": "i686-apple-darwin",
@@ -16,12 +16,13 @@
     "compiler_patch_sha256": "004520c38675abb331031901a2eb3c8934c7ea805c6289195269468079e8b850"
   },
   "patch_selection": {
-    "snow_leopard_api_patch": "codex-snow-leopard-api.patch",
+    "snow_leopard_api_patch": "codex-snow-leopard-api-macos-child.patch",
     "rustls_auth_patch": "codex-snow-leopard-rustls-auth.patch",
-    "autorelease_patch": "codex-macos-autorelease-pool.patch",
-    "verification": "none",
+    "autorelease_patch": "codex-macos-autorelease-pool-network-policy.patch",
+    "verification": "feature-patches",
+    "daemon_auto_start": "none",
     "mio_waker": "none",
-    "native_probes": "none"
+    "native_probes": "src/system_motion.rs+src/screen_reader.rs+src/clock_format.rs"
   },
   "scripts": [
     {
@@ -58,7 +59,7 @@
     },
     {
       "path": "scripts/stage-latest-cross.sh",
-      "sha256": "2cc5b5b72cc85bbdf54d7a9596f1947c52181350f093bdff2847fe55b9287784"
+      "sha256": "912edc161a1af08cdeed59c9c4076bcba34828fddeac4e6047e3628d73a82ece"
     },
     {
       "path": "scripts/stage-latest-release.sh",
@@ -93,6 +94,10 @@
     {
       "path": "patches/latest/codex-disable-code-mode-host-i686-macos.patch",
       "sha256": "75258ef8e6c6a5d1b0c4a1b594f1193955c46a2f0bb3c2a43aadb34e3fbbb98e"
+    },
+    {
+      "path": "patches/latest/codex-disable-daemon-auto-start-i686-macos.patch",
+      "sha256": "412a6989410c9851021747b66bd98326d8c51176a4c8ba47f5fd89f470f7a2fe"
     },
     {
       "path": "patches/latest/codex-i686-source.patch",

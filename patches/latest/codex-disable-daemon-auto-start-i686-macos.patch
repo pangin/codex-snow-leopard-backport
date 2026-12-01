@@ -1,0 +1,13 @@
+diff --git a/codex-rs/features/src/lib.rs b/codex-rs/features/src/lib.rs
+--- a/codex-rs/features/src/lib.rs
++++ b/codex-rs/features/src/lib.rs
+@@ -1173,5 +1173,8 @@ static FEATURES: &[FeatureSpec] = &[
+         id: Feature::DaemonAutoStart,
+         key: "daemon_auto_start",
+         stage: Stage::Stable,
+-        default_enabled: true,
++        // The background server is started from a complete CLI package,
++        // which a single ported binary is not. The terminal UI runs its
++        // server in-process instead, as it does with --no-daemon.
++        default_enabled: !cfg!(all(target_os = "macos", target_arch = "x86")),
+     },

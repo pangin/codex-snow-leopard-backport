@@ -99,8 +99,9 @@ mkdir -p -- "$log_dir"
 # the other end of the session holds.
 putty_cache=unchecked
 cache_status=0
-cached_keys=$(python "$script_root/scripts/putty-cached-hostkey.py" "${CODEX_SL_DEVICE#*@}" 2>/dev/null) ||
-    cache_status=$?
+# A Windows program: it needs a Windows path, like Plink and PSCP.
+cached_keys=$(python "$(local_path "$script_root/scripts/putty-cached-hostkey.py")" \
+    "${CODEX_SL_DEVICE#*@}" 2>/dev/null) || cache_status=$?
 if [[ "$cache_status" -eq 0 ]]; then
     if ! grep -Fq -- " $CODEX_SL_DEVICE_HOSTKEY" <<< "$cached_keys"; then
         echo "refusing to continue: the host key PuTTY cached for this host is not the pinned one" >&2

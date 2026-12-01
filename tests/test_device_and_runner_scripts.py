@@ -57,7 +57,7 @@ class DeviceChecks(unittest.TestCase):
         # A shared session does no key exchange of its own, so the pinned
         # fingerprint is compared with the key PuTTY cached for the host and
         # with the keys the machine at the other end holds.
-        cache = script.index('putty-cached-hostkey.py" "${CODEX_SL_DEVICE#*@}"')
+        cache = script.index('python "$(local_path "$script_root/scripts/putty-cached-hostkey.py")"')
         cache_refusal = script.index("the host key PuTTY cached for this host is not the pinned one")
         device_refusal = script.index("the machine in this session does not hold the pinned host key")
         first_upload = script.index("remote \"mkdir -p '$remote_dir' && chmod 700")

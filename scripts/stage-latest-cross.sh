@@ -134,6 +134,43 @@ select_compatibility_patches() {
         )
     fi
 
+    # From 0.157 the terminal UI starts a shared background server by default
+    # and installs it from "this CLI's complete package". A single ported
+    # binary is not such a package, and the UI ends with that error before
+    # its first screen. Where the default is on it is turned off for 32-bit
+    # macOS, and the UI runs its server in-process, as with --no-daemon.
+    local daemon_default
+    daemon_default=$(awk '
+        /id: Feature::DaemonAutoStart,/ { inside = 1; next }
+        inside && /default_enabled:/ {
+            sub(/^.*default_enabled: */, ""); sub(/,.*$/, ""); print; exit
+        }
+        inside && /^    },/ { exit }
+    ' "$source_root/features/src/lib.rs" 2>/dev/null || true)
+    daemon_patches=()
+    case "$daemon_default" in
+        true)
+            daemon_auto_start=default-off
+            daemon_patches=(
+                "$script_root/patches/latest/codex-disable-daemon-auto-start-i686-macos.patch"
+            )
+            ;;
+        false)
+            daemon_auto_start=none
+            ;;
+        "")
+            if grep -rqs --include='*.rs' 'codex_app_server_daemon::start' "$source_root/tui/src"; then
+                echo "the terminal UI of $expected_tag starts a background server that no known feature turns off" >&2
+                return 1
+            fi
+            daemon_auto_start=none
+            ;;
+        *)
+            echo "unsupported default for the background server of $expected_tag: $daemon_default" >&2
+            return 1
+            ;;
+    esac
+
     # mio's Darwin waker. Up to 1.2.0 it registers an EVFILT_USER event once
     # and triggers it on every wake, which Mac OS X 10.6 handles. 1.2.4 adds
     # a one-shot event and triggers it in the same change; 10.6 does not
@@ -197,6 +234,7 @@ if [[ "$mode" == "--print-patch-selection" ]]; then
     printf 'rustls_auth_patch=%s\n' "$(basename -- "$rustls_auth_patch")"
     printf 'autorelease_patch=%s\n' "$(basename -- "$autorelease_patch")"
     printf 'verification=%s\n' "$verification_selection"
+    printf 'daemon_auto_start=%s\n' "$daemon_auto_start"
     printf 'mio_waker=%s\n' "$mio_waker"
     printf 'native_probes=%s\n' "$(IFS=+; echo "${native_probe_files[*]-}" | sed 's/^$/none/')"
     exit 0
@@ -228,6 +266,7 @@ stage_source() {
         "$rustls_auth_patch" \
         "$autorelease_patch" \
         "$script_root/patches/latest/codex-disable-code-mode-host-i686-macos.patch" \
+        "${daemon_patches[@]}" \
         "$script_root/patches/latest/aws-lc-no-asm-profile.patch" \
         "$script_root/patches/latest/manifest-serial2.patch" \
         "$script_root/patches/latest/manifest-legacy-crates.patch" \

@@ -297,6 +297,7 @@ class LatestModernPatchTests(unittest.TestCase):
                 "rustls_auth_patch": "codex-snow-leopard-rustls-auth.patch",
                 "autorelease_patch": "codex-macos-autorelease-pool.patch",
                 "verification": "none",
+                "daemon_auto_start": "none",
                 "mio_waker": "none",
                 "native_probes": "none",
             },
@@ -305,6 +306,7 @@ class LatestModernPatchTests(unittest.TestCase):
                 "rustls_auth_patch": "codex-snow-leopard-rustls-auth-modern.patch",
                 "autorelease_patch": "codex-macos-autorelease-pool-modern.patch",
                 "verification": "none",
+                "daemon_auto_start": "none",
                 "mio_waker": "none",
                 "native_probes": "none",
             },
@@ -331,6 +333,47 @@ class LatestModernPatchTests(unittest.TestCase):
                     if path.is_file()
                 }
                 self.assertEqual(after, before)
+
+        # A terminal UI that starts a background server by default cannot
+        # start at all from a single binary: the default is turned off where
+        # it is on, left alone where it is off, and anything else is refused.
+        spec = (
+            "    FeatureSpec {\n        id: Feature::DaemonAutoStart,\n"
+            '        key: "daemon_auto_start",\n%s    },\n'
+        )
+        cases = {
+            "        stage: Stage::Stable,\n        default_enabled: true,\n": "default-off",
+            ("        stage: Stage::Experimental {\n            name: \"Daemon\",\n        },\n"
+             "        default_enabled: false,\n"): "none",
+            "        stage: Stage::Stable,\n        default_enabled: cfg!(unix),\n": None,
+        }
+        for number, (body, expected_selection) in enumerate(cases.items()):
+            with self.subTest(default=body.strip().splitlines()[-1]):
+                daemon = self._make_layout(f"daemon-{number}", modern=True)
+                features = daemon / "codex-rs" / "features" / "src" / "lib.rs"
+                features.parent.mkdir(parents=True)
+                features.write_text(
+                    "    FeatureSpec {\n        id: Feature::CodeModeHost,\n"
+                    "        default_enabled: true,\n    },\n" + spec % body,
+                    encoding="utf-8",
+                )
+                process = self._select(bash, daemon)
+                if expected_selection is None:
+                    self.assertEqual(process.returncode, 1)
+                    self.assertIn("unsupported default for the background server", process.stderr)
+                else:
+                    self.assertEqual(process.returncode, 0, process.stderr)
+                    self.assertIn(f"daemon_auto_start={expected_selection}\n", process.stdout)
+        unknown = self._make_layout("daemon-unconditional", modern=True)
+        startup = unknown / "codex-rs" / "tui" / "src" / "startup_orchestration.rs"
+        startup.parent.mkdir(parents=True)
+        startup.write_text(
+            "codex_app_server_daemon::start_with_features_classified(&Default::default())\n",
+            encoding="utf-8",
+        )
+        process = self._select(bash, unknown)
+        self.assertEqual(process.returncode, 1)
+        self.assertIn("starts a background server that no known feature turns off", process.stderr)
 
         # mio 1.2.4 wakes with a one-shot event, which Mac OS X 10.6 loses
         # every other time; a version nobody has read is not built at all.
