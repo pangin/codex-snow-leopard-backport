@@ -12,7 +12,10 @@
 # run first, separated by ':').
 #
 # The candidate is copied to its own directory on the Mac and exercised with
-# isolated homes. Without --install nothing the owner uses is touched. With
+# isolated homes. What each check printed stays on the Mac under that
+# directory's logs/, and LOG_DIR/remote-logs.tsv records the digest the Mac
+# computed for each of those files: that is the evidence a physical receipt
+# cites. Without --install nothing the owner uses is touched. With
 # --install, and only after every check passed, the binary that `codex`
 # currently resolves to is first copied back to ROLLBACK_DIR and compared by
 # digest, and then the command is switched to the candidate.
@@ -88,8 +91,38 @@ EOF
 fi
 
 mkdir -p -- "$log_dir"
+
+# Plink reuses the owner's session, so it does no key exchange of its own and
+# -hostkey decides nothing here. The pinned fingerprint is checked two other
+# ways: against the key PuTTY has cached for this host, which is what the
+# owner's session was verified with, and against the host keys the machine at
+# the other end of the session holds.
+putty_cache=unchecked
+cache_status=0
+cached_keys=$(python "$script_root/scripts/putty-cached-hostkey.py" "${CODEX_SL_DEVICE#*@}" 2>/dev/null) ||
+    cache_status=$?
+if [[ "$cache_status" -eq 0 ]]; then
+    if ! grep -Fq -- " $CODEX_SL_DEVICE_HOSTKEY" <<< "$cached_keys"; then
+        echo "refusing to continue: the host key PuTTY cached for this host is not the pinned one" >&2
+        exit 1
+    fi
+    putty_cache=match
+elif [[ "$cache_status" -eq 1 ]]; then
+    echo "refusing to continue: PuTTY has cached no host key for this host" >&2
+    exit 1
+fi
+device_keys=$(remote 'for key in /etc/ssh_host_*_key.pub /etc/ssh/ssh_host_*_key.pub; do
+    [ -f "$key" ] || continue
+    awk "\$1 ~ /^(ssh|ecdsa)-/ { print \$2 }" "$key" | fold -w 64 | openssl base64 -d |
+        openssl dgst -sha256 -binary | openssl base64
+done' | tr -d '\r=' | sed 's/^/SHA256:/')
+if ! grep -Fxq -- "$CODEX_SL_DEVICE_HOSTKEY" <<< "$device_keys"; then
+    echo "refusing to continue: the machine in this session does not hold the pinned host key" >&2
+    exit 1
+fi
+
 identity=$(remote 'uname -m; sw_vers -productVersion' | tr -d '\r' | tr '\n' ' ')
-echo "device: $identity"
+echo "device: $identity (host key: pinned fingerprint held by the device; PuTTY cache: $putty_cache)"
 if [[ "$identity" != "i386 10.6."* ]]; then
     echo "refusing to continue: this is not the 32-bit Mac OS X 10.6 device" >&2
     exit 1
@@ -122,17 +155,26 @@ machine_id=$(remote 'ioreg -rd1 -c IOPlatformExpertDevice' | tr -d '\r' |
     printf 'architecture=%s\n' "$(remote 'uname -m' | tr -d '\r')"
     printf 'os_version=%s\n' "$(remote 'sw_vers -productVersion' | tr -d '\r')"
     printf 'os_build=%s\n' "$(remote 'sw_vers -buildVersion' | tr -d '\r')"
+    printf 'hardware_model=%s\n' "$(remote 'sysctl -n hw.model' | tr -d '\r')"
     printf 'candidate_location=%s\n' "$remote_binary"
     printf 'candidate_sha256=%s\n' "$remote_sha"
+    printf 'candidate_bytes=%s\n' "$(remote "wc -c < '$remote_binary'" | tr -d '\r ')"
     printf 'host_key=%s\n' "$CODEX_SL_DEVICE_HOSTKEY"
+    printf 'host_key_on_device=match\n'
+    printf 'host_key_in_putty_cache=%s\n' "$putty_cache"
     printf 'verified_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 } > "$log_dir/device.txt"
 
 failures=0
+checks=()
+remote "mkdir -p '$remote_dir/logs' && chmod 700 '$remote_dir/logs'"
 run_check() {
     local name=$1 status=0
     shift
-    remote "$@" 2>&1 | tr -d '\r' | redact > "$log_dir/$name.log" || status=$?
+    # The check writes its log on the Mac; what comes back is a copy of it.
+    remote "{ $*; } > '$remote_dir/logs/$name.log' 2>&1; status=\$?; cat '$remote_dir/logs/$name.log'; exit \$status" 2>&1 |
+        tr -d '\r' | redact > "$log_dir/$name.log" || status=$?
+    checks+=("$name")
     if [[ "$status" -eq 0 ]]; then
         echo "PASS  $name"
     else
@@ -140,7 +182,9 @@ run_check() {
         tail -n 15 -- "$log_dir/$name.log" | sed 's/^/      /'
         failures=$((failures + 1))
     fi
+    printf '%s\t%s\n' "$name" "$status" >> "$log_dir/results.tsv"
 }
+: > "$log_dir/results.tsv"
 
 IFS=: read -r -a probes <<< "${CODEX_SL_PROBES:-}"
 for probe in "${probes[@]}"; do
@@ -154,6 +198,17 @@ run_check smoke "sh '$remote_dir/smoke-test-on-snow-leopard.sh' '$remote_binary'
 # it never completes a sign-in.
 run_check login "sh '$remote_dir/test-login-on-snow-leopard.sh' '$remote_binary' '$version'"
 run_check completion "sh '$remote_dir/test-completion-on-snow-leopard.sh' '$remote_binary'"
+
+# The digest and size of every log as the Mac itself reports them.
+{
+    printf 'check\tsha256\tbytes\tlocation\n'
+    for name in "${checks[@]}"; do
+        remote "shasum -a 256 '$remote_dir/logs/$name.log' && wc -c < '$remote_dir/logs/$name.log'" |
+            tr -d '\r' | awk -v name="$name" -v location="$remote_dir/logs/$name.log" '
+                NR == 1 { digest = $1 }
+                NR == 2 { printf "%s\t%s\t%d\t%s\n", name, digest, $1, location }'
+    done
+} > "$log_dir/remote-logs.tsv"
 
 if [[ "$failures" -ne 0 ]]; then
     echo "$failures device check(s) failed; the installed codex was not changed" >&2

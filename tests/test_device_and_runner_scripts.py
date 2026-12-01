@@ -52,6 +52,35 @@ class DeviceChecks(unittest.TestCase):
         self.assertIn('remote_dir="codex-candidates/$version-${sha:0:12}"', script)
         self.assertNotIn(".codex", script)
 
+    def test_the_host_is_checked_against_the_pinned_key_before_anything_is_sent(self) -> None:
+        script = code(DEVICE)
+        # A shared session does no key exchange of its own, so the pinned
+        # fingerprint is compared with the key PuTTY cached for the host and
+        # with the keys the machine at the other end holds.
+        cache = script.index('putty-cached-hostkey.py" "${CODEX_SL_DEVICE#*@}"')
+        cache_refusal = script.index("the host key PuTTY cached for this host is not the pinned one")
+        device_refusal = script.index("the machine in this session does not hold the pinned host key")
+        first_upload = script.index("remote \"mkdir -p '$remote_dir' && chmod 700")
+        self.assertLess(cache, cache_refusal)
+        self.assertLess(cache_refusal, device_refusal)
+        self.assertLess(device_refusal, first_upload)
+        self.assertIn('grep -Fxq -- "$CODEX_SL_DEVICE_HOSTKEY" <<< "$device_keys"', script)
+        # Only public host keys are read on the device.
+        self.assertIn("/etc/ssh_host_*_key.pub", script)
+        self.assertNotIn("_key ", script)
+        for field in ("hardware_model=", "host_key_on_device=match", "host_key_in_putty_cache="):
+            self.assertIn(field, script)
+
+    def test_what_a_check_printed_stays_on_the_mac_with_the_digest_the_mac_computed(self) -> None:
+        script = code(DEVICE)
+        self.assertIn("> '$remote_dir/logs/$name.log' 2>&1; status=\\$?", script)
+        self.assertIn("shasum -a 256 '$remote_dir/logs/$name.log'", script)
+        self.assertIn('> "$log_dir/remote-logs.tsv"', script)
+        self.assertIn('>> "$log_dir/results.tsv"', script)
+        # The digests are taken after the last check has run.
+        self.assertLess(script.index("run_check completion"), script.index("remote-logs.tsv"))
+        self.assertLess(script.index("remote-logs.tsv"), script.index('if [[ "$failures" -ne 0 ]]; then'))
+
     def test_logs_kept_on_this_machine_are_redacted(self) -> None:
         script = code(DEVICE)
         self.assertIn("redact > \"$log_dir/$name.log\"", script)

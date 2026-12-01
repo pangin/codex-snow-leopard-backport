@@ -38,6 +38,8 @@ extern int32_t SecItemImport(
     const void **
 );
 
+extern int32_t SecTrustSetOCSPResponse(void *trust, const void *response_data);
+
 static void fail(const char *message) {
     fprintf(stderr, "FAIL: %s: %s\n", message, strerror(errno));
     exit(1);
@@ -190,6 +192,12 @@ int main(void) {
     if (SecItemImport(NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL) != -4) {
         errno = EIO;
         fail("SecItemImport compatibility result");
+    }
+
+    /* The older track's stand-in accepts a stapled response and uses none. */
+    if (SecTrustSetOCSPResponse(NULL, NULL) != 0) {
+        errno = EIO;
+        fail("SecTrustSetOCSPResponse compatibility result");
     }
 
     close(directory);

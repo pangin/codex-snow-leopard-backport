@@ -1,0 +1,275 @@
+"""A device run becomes release-state records, a receipt and a recipe gate."""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "automation" / "record-physical-canary.py"
+IMPORTER = ROOT / "scripts" / "automation" / "import-physical-canary-gates.py"
+STATE_SCRIPT = ROOT / "scripts" / "release-state.py"
+
+REF = "rust-v0.172.0"
+TAG_OBJECT = "a" * 40
+COMMIT = "b" * 40
+FAMILY = "slf-18-3b4ffc69e815"
+SIGNATURE = "3b4ffc69e815" + "0" * 52
+MACHINE = "00000000-0000-1000-8000-0016CB91E972"
+HOST_KEY = "SHA256:" + "k" * 43
+LEDGER_HEADER = (
+    "finished_utc", "ref", "commit", "family_id", "recipe_id", "recipe_digest", "route_status",
+    "result", "stage", "verification", "binary_sha256", "binary_bytes", "artifact_dir",
+    "seconds", "detail",
+)
+
+
+def load(path: Path, name: str):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+release_state = load(STATE_SCRIPT, "record_canary_test_release_state")
+importer = load(IMPORTER, "record_canary_test_gate_importer")
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+class RecordPhysicalCanary(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.base = Path(directory.name).resolve()
+        self.repo = self.base / "kit"
+        inputs = {}
+        for raw in ("scripts/stage.sh", "scripts/build.sh", "patches/one.patch"):
+            path = self.repo / raw
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"contents of {raw}\n", encoding="utf-8", newline="\n")
+            inputs[raw] = digest(path)
+        self.recipe_id = "latest-slf18-rust1.99.1-0badc0de"
+        manifest = {
+            "schema": "codex-snow-leopard-recipe-v1",
+            "recipe_id": self.recipe_id,
+            "family_id": FAMILY,
+            "family_signature_sha256": SIGNATURE,
+            "canary": {"ref": REF, "tag_object": TAG_OBJECT, "commit": COMMIT},
+            "target": {"triple": "i686-apple-darwin", "minimum_macos": "10.6",
+                       "rust_pin": "1.99.1", "compiler_commit": "c" * 40,
+                       "compiler_patch_sha256": "d" * 64},
+            "patch_selection": {"mio_waker_patch": "mio-wake-twice-snow-leopard.patch"},
+            "scripts": [{"path": raw, "sha256": inputs[raw]}
+                        for raw in ("scripts/build.sh", "scripts/stage.sh")],
+            "patches": [{"path": "patches/one.patch", "sha256": inputs["patches/one.patch"]}],
+            "patched_packages": ["mio@1.2.4"],
+        }
+        manifest_path = self.repo / "scripts/recipes" / self.recipe_id / "recipe.json"
+        manifest_path.parent.mkdir(parents=True)
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+        self.recipe_digest = digest(manifest_path)
+        automation = self.repo / "scripts/automation"
+        automation.mkdir(parents=True)
+        self.registry = automation / "backport-recipes.json"
+        self.registry.write_text(json.dumps({"schema_version": 1, "recipes": [{
+            "recipe_id": self.recipe_id, "family_id": FAMILY,
+            "family_signature_sha256": SIGNATURE, "recipe_kind": "latest",
+            "manifest_path": f"scripts/recipes/{self.recipe_id}/recipe.json",
+            "recipe_digest": self.recipe_digest,
+            "stage_script": "scripts/stage.sh", "build_script": "scripts/build.sh",
+            "patched_packages": ["mio@1.2.4"], "canary_ref": REF,
+            "supported_refs": ["rust-v0.171.0", REF], "follows_family": True,
+        }]}, indent=2) + "\n", encoding="utf-8", newline="\n")
+        self.gates = automation / "canary-gates.json"
+        self.gates.write_text('{"schema_version": 1, "gates": []}\n', encoding="utf-8")
+
+        self.db = self.base / "state.sqlite3"
+        inventory = self.base / "inventory.tsv"
+        inventory.write_text(
+            "ref\ttag_object\tcommit\ttag_date\thas_cargo_workspace\n"
+            f"{REF}\t{TAG_OBJECT}\t{COMMIT}\t2026-11-24T00:00:00Z\ttrue\n",
+            encoding="utf-8",
+        )
+        with release_state.ReleaseState(self.db) as state:
+            state.import_inventory(inventory)
+
+        self.binary = self.base / "artifacts" / "codex"
+        self.binary.parent.mkdir()
+        self.binary.write_bytes(b"the binary that ran on the Mac")
+        self.build_log = self.base / "build.log"
+        self.build_log.write_text("...\nverify-snow-leopard-binary: PASS\n", encoding="utf-8")
+        self.ledger = self.base / "ledger.tsv"
+        self.write_ledger(self.recipe_digest, digest(self.binary))
+        self.device = self.base / "device"
+        self.device.mkdir()
+        self.write_device()
+        self.receipt = self.base / "receipts" / "physical.json"
+
+    def write_ledger(self, recipe_digest: str, binary_sha256: str) -> None:
+        row = ("2026-12-01T09:00:00Z", REF, COMMIT, FAMILY, self.recipe_id, recipe_digest,
+               "canary_required", "built", "archive", "static", binary_sha256,
+               str(self.binary.stat().st_size), "/work/artifacts/rust-v0.172.0-x", "3900", "")
+        self.ledger.write_text(
+            "\t".join(LEDGER_HEADER) + "\n" + "\t".join(row) + "\n", encoding="utf-8", newline="\n"
+        )
+
+    def write_device(self, *, identity: dict[str, str] | None = None,
+                     results: dict[str, int] | None = None) -> None:
+        values = {
+            "machine_id": MACHINE, "architecture": "i386", "os_version": "10.6.8",
+            "os_build": "10K549", "hardware_model": "MacBookPro1,1",
+            "candidate_location": "codex-candidates/0.172.0-abc/codex",
+            "candidate_sha256": digest(self.binary),
+            "candidate_bytes": str(self.binary.stat().st_size),
+            "host_key": HOST_KEY, "host_key_on_device": "match",
+            "host_key_in_putty_cache": "match", "verified_at": "2026-12-01T09:30:00Z",
+        }
+        values.update(identity or {})
+        (self.device / "device.txt").write_text(
+            "".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8"
+        )
+        results = results or {"probe-compat-runtime-probe": 0, "smoke": 0, "login": 0, "completion": 0}
+        (self.device / "results.tsv").write_text(
+            "".join(f"{check}\t{status}\n" for check, status in results.items()), encoding="utf-8"
+        )
+        logs = {
+            "probe-compat-runtime-probe": "compat-runtime-probe: PASS\n",
+            "smoke": "codex-cli 0.172.0\nhelp_bytes=6135\nsmoke-test-on-snow-leopard: PASS\n",
+            "login": ("version=0.172.0\napi_key_file_mode=600\nbrowser_oauth=callback_waiting\n"
+                      "device_auth=polling\ntest-login-on-snow-leopard: PASS\n"),
+            "completion": ("completion_shell=bash\ncompletion_seconds=4\ncompletion_bytes=245321\n"
+                           "completion_marker=present\nfunctional-probe:PASS\n"),
+        }
+        lines = ["check\tsha256\tbytes\tlocation\n"]
+        for check in results:
+            (self.device / f"{check}.log").write_text(logs[check], encoding="utf-8", newline="\n")
+            lines.append(
+                f"{check}\t{hashlib.sha256(logs[check].encode()).hexdigest()}\t{len(logs[check])}\t"
+                f"codex-candidates/0.172.0-abc/logs/{check}.log\n"
+            )
+        (self.device / "remote-logs.tsv").write_text("".join(lines), encoding="utf-8")
+
+    def run_tool(self, *extra: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), "--ref", REF, "--ledger", str(self.ledger),
+             "--artifact", str(self.binary), "--build-log", str(self.build_log),
+             "--device-logs", str(self.device), "--receipt", str(self.receipt),
+             "--db", str(self.db), "--repo-root", str(self.repo), *extra],
+            capture_output=True, text=True, check=False,
+        )
+
+    def stages(self) -> dict[str, dict[str, object]]:
+        with release_state.ReleaseState(self.db) as state:
+            return {attempt["stage"]: attempt for attempt in state.history(REF)
+                    if attempt["status"] == "success"}
+
+    def test_a_passed_run_is_recorded_and_unlocks_the_recipe(self) -> None:
+        result = self.run_tool()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        summary = json.loads(result.stdout)
+        self.assertTrue(summary["recorded"])
+        self.assertTrue(summary["is_recipe_canary"])
+        self.assertEqual(summary["checks"]["login"]["device_auth"], "polling")
+
+        receipt = json.loads(self.receipt.read_text(encoding="utf-8"))
+        self.assertEqual(receipt["ref"], REF)
+        self.assertEqual(receipt["binary"]["sha256"], digest(self.binary))
+        self.assertEqual(receipt["recipe"], {"id": self.recipe_id, "digest": self.recipe_digest})
+        host = receipt["physical_verification"]["host"]
+        self.assertEqual((host["machine_id"], host["os_version"], host["architecture"]),
+                         (MACHINE, "10.6.8", "i386"))
+
+        stages = self.stages()
+        self.assertEqual(stages["locked_build"]["artifact_evidence"]["kind"], "local")
+        self.assertEqual(stages["runtime_version"]["artifact_evidence"]["kind"], "authenticated_remote")
+        self.assertEqual(stages["runtime_version"]["details"]["version_status"]["output"],
+                         "codex-cli 0.172.0")
+        # Every check that ran is cited: the smoke log for version and help,
+        # the others for the functional stage.
+        self.assertEqual(
+            sorted(log["path"].rsplit("/", 1)[-1] for log in stages["functional"]["logs"]),
+            ["completion.log", "login.log", "probe-compat-runtime-probe.log"],
+        )
+
+        imported = importer.import_gates(
+            repo_root=self.repo, registry_path=self.registry, gates_path=self.gates,
+            receipt_paths=[self.receipt], output_path=self.gates,
+        )
+        self.assertEqual(imported["imported_gate_count"], 1)
+        gate = json.loads(self.gates.read_text(encoding="utf-8"))["gates"][0]
+        self.assertEqual((gate["recipe_id"], gate["canary_ref"], gate["status"]),
+                         (self.recipe_id, REF, "ready"))
+        self.assertEqual(gate["binary_sha256"], digest(self.binary))
+
+        # Recording the same run again adds nothing, and its receipt is the same gate.
+        again = self.run_tool()
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertFalse(json.loads(again.stdout)["recorded"])
+        replay = importer.import_gates(
+            repo_root=self.repo, registry_path=self.registry, gates_path=self.gates,
+            receipt_paths=[self.receipt], output_path=self.gates,
+        )
+        self.assertEqual((replay["imported_gate_count"], replay["total_gate_count"]), (0, 1))
+
+    def test_check_verifies_the_records_and_writes_nothing(self) -> None:
+        result = self.run_tool("--check")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(json.loads(result.stdout)["recorded"])
+        self.assertFalse(self.receipt.exists())
+        self.assertEqual(sorted(self.stages()), ["inventoried"])
+
+    def test_nothing_is_recorded_unless_the_records_agree(self) -> None:
+        good = digest(self.binary)
+        cases = {
+            "the Mac checked another file": lambda: self.write_device(
+                identity={"candidate_sha256": "e" * 64}),
+            "device checks failed: completion": lambda: self.write_device(
+                results={"smoke": 0, "login": 0, "completion": 1}),
+            "the completion check did not run": lambda: self.write_device(results={"smoke": 0}),
+            "did not run on 32-bit Mac OS X 10.6.8": lambda: self.write_device(
+                identity={"os_version": "10.7.5"}),
+            "not physical hardware": lambda: self.write_device(
+                identity={"hardware_model": "VMware7,1"}),
+            "the host was not verified against the pinned key": lambda: self.write_device(
+                identity={"host_key_in_putty_cache": "unchecked"}),
+            "made with another version of": lambda: self.write_ledger("f" * 64, good),
+            "is not the build in the ledger": lambda: self.write_ledger(self.recipe_digest, "1" * 64),
+            "does not show a passed static verification": lambda: self.build_log.write_text(
+                "verify-snow-leopard-binary: FAIL\n", encoding="utf-8"),
+        }
+        for message, spoil in cases.items():
+            with self.subTest(message=message):
+                self.write_ledger(self.recipe_digest, good)
+                self.write_device()
+                self.build_log.write_text("verify-snow-leopard-binary: PASS\n", encoding="utf-8")
+                spoil()
+                result = self.run_tool()
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(message, result.stderr)
+                self.assertFalse(self.receipt.exists())
+                self.assertEqual(sorted(self.stages()), ["inventoried"])
+
+    def test_a_log_that_does_not_show_the_pass_is_not_taken_on_trust(self) -> None:
+        self.write_device()
+        (self.device / "completion.log").write_text(
+            "completion bash did not exit within 120 seconds; it had written 245321 bytes\n",
+            encoding="utf-8",
+        )
+        result = self.run_tool()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("does not show a passed functional probe", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
