@@ -133,6 +133,62 @@ select_compatibility_patches() {
             "$script_root/patches/latest/codex-snow-leopard-user-verification-modules.patch"
         )
     fi
+
+    # mio's Darwin waker. Up to 1.2.0 it registers an EVFILT_USER event once
+    # and triggers it on every wake, which Mac OS X 10.6 handles. 1.2.4 adds
+    # a one-shot event and triggers it in the same change; 10.6 does not
+    # trigger in the change that adds, so every other wake is lost and a
+    # Tokio runtime stalls whenever the lost one was the only one. A version
+    # that is not listed has to be read before anything is built with it.
+    local locked_mio
+    locked_mio=$(awk '
+        $0 == "name = \"mio\"" { found = 1; next }
+        found && /^version = / { gsub(/^version = "|"$/, ""); print }
+        { found = 0 }
+    ' "$source_root/Cargo.lock" 2>/dev/null | paste -sd, -)
+    case "$locked_mio" in
+        1.2.0) mio_waker=none ;;
+        1.2.4) mio_waker=wake-twice ;;
+        *)
+            echo "unsupported mio for $expected_tag: '$locked_mio'; read how its Darwin waker wakes before building with it" >&2
+            return 1
+            ;;
+    esac
+
+    # Questions the TUI asks macOS through AppKit or Foundation when it
+    # starts. Two of them use selectors that Mac OS X 10.6 does not have,
+    # which raises an Objective-C exception that ends the process, and none
+    # runs inside an autorelease pool. Each file has a fallback for platforms
+    # it cannot ask, and 32-bit macOS is sent there.
+    native_probe_files=()
+    local probe
+    for probe in \
+        "system_motion.rs:accessibilityDisplayShouldReduceMotion" \
+        "screen_reader.rs:isVoiceOverEnabled" \
+        "clock_format.rs:NSDateFormatter"; do
+        if grep -Fqs -- "${probe#*:}" "$source_root/tui/src/${probe%%:*}"; then
+            native_probe_files+=("src/${probe%%:*}")
+        fi
+    done
+    # A selector that 10.6 lacks is found by neither the compiler nor the
+    # linker, only by the Mac. So every other place where the workspace
+    # itself speaks Objective-C has to be one that was read for 10.6, and a
+    # new one stops the staging.
+    local objc_site
+    while IFS= read -r objc_site; do
+        case "$objc_site" in
+            user-verification/*) continue ;;  # not built for this target
+            */tests/*|*_tests.rs) continue ;;
+            tui/src/clipboard_paste/macos.rs) continue ;;  # 10.6 API, in its own pool
+        esac
+        if [[ "$objc_site" == tui/src/* &&
+              " ${native_probe_files[*]-} " == *" src/${objc_site#tui/src/} "* ]]; then
+            continue
+        fi
+        echo "unreviewed Objective-C call site for $expected_tag: codex-rs/$objc_site" >&2
+        return 1
+    done < <(cd -- "$source_root" && grep -rlE --include='*.rs' 'objc2(_[a-z_]+)?::|msg_send!' . |
+        sed 's#^\./##' | LC_ALL=C sort)
 }
 
 if [[ "$mode" == "--print-patch-selection" ]]; then
@@ -141,6 +197,8 @@ if [[ "$mode" == "--print-patch-selection" ]]; then
     printf 'rustls_auth_patch=%s\n' "$(basename -- "$rustls_auth_patch")"
     printf 'autorelease_patch=%s\n' "$(basename -- "$autorelease_patch")"
     printf 'verification=%s\n' "$verification_selection"
+    printf 'mio_waker=%s\n' "$mio_waker"
+    printf 'native_probes=%s\n' "$(IFS=+; echo "${native_probe_files[*]-}" | sed 's/^$/none/')"
     exit 0
 fi
 
@@ -180,6 +238,10 @@ stage_source() {
     if [[ "$verification_rewrite" == true ]]; then
         python3 "$script_root/scripts/exclude-x86-from-macos-cfg.py" \
             "$codex_rs/user-verification"
+    fi
+    if [[ "${#native_probe_files[@]}" -gt 0 ]]; then
+        python3 "$script_root/scripts/exclude-x86-from-macos-files.py" \
+            "$codex_rs/tui" "${native_probe_files[@]}"
     fi
 }
 
@@ -261,6 +323,16 @@ patch -d "$codex_rs/patches/ring" -p1 < \
     "$script_root/patches/latest/ring-i686-apple-darwin.patch"
 patch -d "$codex_rs/patches/mio" -p1 < \
     "$script_root/patches/latest/mio-fdupfd-snow-leopard.patch"
+# The waker patch is written against the one-shot wake and applied without
+# fuzz; a copy that was expected to wake the old way must really do so.
+if [[ "$mio_waker" == wake-twice ]]; then
+    patch --fuzz=0 --no-backup-if-mismatch -d "$codex_rs/patches/mio" -p1 < \
+        "$script_root/patches/latest/mio-wake-twice-snow-leopard.patch"
+elif grep -Fq 'libc::EV_ADD | libc::EV_ONESHOT' \
+        "$codex_rs/patches/mio/src/sys/unix/selector/kqueue.rs"; then
+    echo "mio $mio_version wakes with a one-shot event, which Mac OS X 10.6 loses every other time" >&2
+    exit 1
+fi
 patch -d "$codex_rs/patches/tokio" -p1 < \
     "$script_root/patches/latest/tokio-fdupfd-snow-leopard.patch"
 

@@ -222,9 +222,15 @@ class LatestModernPatchTests(unittest.TestCase):
                 return candidate
         return None
 
-    def _make_layout(self, name: str, *, modern: bool) -> Path:
+    def _make_layout(self, name: str, *, modern: bool, mio: str = "1.2.0") -> Path:
         checkout = self.fixture_root / name
         source = checkout / "codex-rs"
+        source.mkdir(parents=True)
+        (source / "Cargo.lock").write_text(
+            '[[package]]\nname = "mio"\nversion = "%s"\n\n'
+            '[[package]]\nname = "miow"\nversion = "9.9.9"\n' % mio,
+            encoding="utf-8",
+        )
         if modern:
             (source / "utils" / "pty" / "src").mkdir(parents=True)
             (source / "utils" / "pty" / "src" / "posix_child.rs").write_text(
@@ -291,12 +297,16 @@ class LatestModernPatchTests(unittest.TestCase):
                 "rustls_auth_patch": "codex-snow-leopard-rustls-auth.patch",
                 "autorelease_patch": "codex-macos-autorelease-pool.patch",
                 "verification": "none",
+                "mio_waker": "none",
+                "native_probes": "none",
             },
             "modern": {
                 "snow_leopard_api_patch": "codex-snow-leopard-api-modern.patch",
                 "rustls_auth_patch": "codex-snow-leopard-rustls-auth-modern.patch",
                 "autorelease_patch": "codex-macos-autorelease-pool-modern.patch",
                 "verification": "none",
+                "mio_waker": "none",
+                "native_probes": "none",
             },
         }
         for name, modern in (("legacy", False), ("modern", True)):
@@ -321,6 +331,61 @@ class LatestModernPatchTests(unittest.TestCase):
                     if path.is_file()
                 }
                 self.assertEqual(after, before)
+
+        # mio 1.2.4 wakes with a one-shot event, which Mac OS X 10.6 loses
+        # every other time; a version nobody has read is not built at all.
+        one_shot = self._make_layout("one-shot-waker", modern=True, mio="1.2.4")
+        process = self._select(bash, one_shot)
+        self.assertEqual(process.returncode, 0, process.stderr)
+        self.assertIn("mio_waker=wake-twice\n", process.stdout)
+        for version in ("1.2.5", "1.3.0", "1.2.0\"\n\n[[package]]\nname = \"mio\"\nversion = \"1.2.4"):
+            with self.subTest(mio=version):
+                unknown = self._make_layout(f"mio-{abs(hash(version))}", modern=True, mio=version)
+                process = self._select(bash, unknown)
+                self.assertEqual(process.returncode, 1)
+                self.assertIn("read how its Darwin waker wakes before building with it",
+                              process.stderr)
+                self.assertEqual(process.stdout, "")
+
+        # The TUI's questions to AppKit and Foundation are answered by the
+        # files' own fallbacks on 32-bit macOS.
+        probes = self._make_layout("native-probes", modern=True)
+        tui = probes / "codex-rs" / "tui" / "src"
+        (tui / "clipboard_paste").mkdir(parents=True)
+        (tui / "system_motion.rs").write_text(
+            "objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()\n",
+            encoding="utf-8")
+        (tui / "clock_format.rs").write_text(
+            "use objc2_foundation::NSDateFormatter;\n", encoding="utf-8")
+        # Read for 10.6 and left as it is: 10.6 API inside its own pool.
+        (tui / "clipboard_paste" / "macos.rs").write_text(
+            "objc2::rc::autoreleasepool(|_| NSPasteboard::generalPasteboard())\n", encoding="utf-8")
+        (tui / "clipboard_paste" / "macos_tests.rs").write_text(
+            "use objc2::rc::Retained;\n", encoding="utf-8")
+        verification = probes / "codex-rs" / "user-verification" / "src"
+        verification.mkdir(parents=True)
+        (verification / "provider.rs").write_text("use objc2::msg_send;\n", encoding="utf-8")
+        process = self._select(bash, probes)
+        self.assertEqual(process.returncode, 0, process.stderr)
+        self.assertIn("native_probes=src/system_motion.rs+src/clock_format.rs\n", process.stdout)
+
+        # A place that speaks Objective-C and that nobody has read for 10.6
+        # stops the staging: only the Mac would find a selector it lacks.
+        for unread, body in (
+            ("tui/src/notifications.rs", "objc2_app_kit::NSUserNotificationCenter::default()\n"),
+            ("core/src/power.rs", "let _: () = unsafe { msg_send![object, beginActivity] };\n"),
+            # A known file that no longer asks the known question was rewritten upstream.
+            ("tui/src/screen_reader.rs", "objc2_app_kit::NSWorkspace::sharedWorkspace().isSwitchControlEnabled()\n"),
+        ):
+            with self.subTest(unread=unread):
+                target = probes / "codex-rs" / unread
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(body, encoding="utf-8")
+                process = self._select(bash, probes)
+                self.assertEqual(process.returncode, 1)
+                self.assertIn(f"unreviewed Objective-C call site for rust-v0.155.1: codex-rs/{unread}",
+                              process.stderr)
+                target.unlink()
 
         native_roots = self._make_layout("native-roots", modern=True)
         roots = native_roots / "codex-rs" / "http-client" / "src" / "native_roots.rs"

@@ -55,7 +55,6 @@ class MakeLatestRecipes(unittest.TestCase):
         self.repo = Path(directory.name)
         for raw in (*maker.SCRIPTS, *maker.PATCH_FILES, "patches/latest/one.patch",
                     "patches/latest/serial2/src/lib.rs",
-                    maker.WAKER_STAGE_SCRIPT, maker.WAKER_PATCH,
                     *(patch for _, patch in maker.TOOLCHAINS.values())):
             path = self.repo / raw
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -144,19 +143,6 @@ class MakeLatestRecipes(unittest.TestCase):
             self.assertIn("patches/latest/serial2/src/lib.rs",
                           [p["path"] for p in manifest["patches"]])
             self.assertEqual(recipe["patched_packages"][0].split("@")[0], "mio")
-            # mio 1.2.4 wakes with a one-shot event, which Mac OS X 10.6 loses
-            # every other time: its releases are staged with the waker patch,
-            # and nothing else is.
-            one_shot = recipe["patched_packages"][0] == "mio@1.2.4"
-            self.assertEqual(recipe["stage_script"],
-                             maker.WAKER_STAGE_SCRIPT if one_shot else maker.STAGE_SCRIPT)
-            self.assertEqual(maker.WAKER_STAGE_SCRIPT in [s["path"] for s in manifest["scripts"]],
-                             one_shot)
-            self.assertEqual(maker.WAKER_PATCH in [p["path"] for p in manifest["patches"]],
-                             one_shot)
-            self.assertEqual(manifest["patch_selection"].get("mio_waker_patch"),
-                             "mio-wake-twice-snow-leopard.patch" if one_shot else None)
-            self.assertIn(maker.STAGE_SCRIPT, [s["path"] for s in manifest["scripts"]])
         newest = json.loads((self.repo / str(latest[0]["manifest_path"])).read_text(encoding="utf-8"))
         self.assertEqual(newest["target"]["rust_pin"], "1.99.1")
         self.assertEqual(newest["target"]["compiler_commit"], maker.TOOLCHAINS["1.99.1"][0])
@@ -201,23 +187,6 @@ class MakeLatestRecipes(unittest.TestCase):
         present = sorted(path.name for path in (self.repo / "scripts/recipes").iterdir())
         self.assertEqual(present, sorted(after.values()))
 
-    def test_what_only_some_releases_take_is_pinned_only_by_their_recipes(self) -> None:
-        self.assertEqual(self.run_tool().returncode, 0)
-        before = {r["canary_ref"]: r["recipe_id"] for r in self.registry()[1:]}
-        for raw in (maker.WAKER_PATCH, maker.WAKER_STAGE_SCRIPT):
-            with self.subTest(changed=raw):
-                with (self.repo / raw).open("a", encoding="utf-8") as stream:
-                    stream.write("changed\n")
-                self.assertEqual(self.run_tool().returncode, 0)
-                after = {r["canary_ref"]: r["recipe_id"] for r in self.registry()[1:]}
-                # The releases with the one-shot waker get new recipes ...
-                self.assertNotEqual(before["rust-v0.172.0"], after["rust-v0.172.0"])
-                self.assertNotEqual(before["rust-v0.170.0"], after["rust-v0.170.0"])
-                # ... and the recipe of a release that never took the patch,
-                # with everything built through it, stays what it was.
-                self.assertEqual(before["rust-v0.166.0"], after["rust-v0.166.0"])
-                before = after
-
     def test_check_writes_nothing_and_a_gated_recipe_is_never_dropped_silently(self) -> None:
         check = self.run_tool("--check")
         self.assertEqual(check.returncode, 0, check.stderr)
@@ -247,7 +216,6 @@ class MakeLatestRecipes(unittest.TestCase):
             "surveyed commit differs": (rows[0][0], "f" * 40) + rows[0][2:],
             "security-framework 2.11.1 is not locked": rows[0][:4] + ("3.5.1",) + rows[0][5:],
             "locked at no or several versions": rows[0][:5] + ("1.2.0,1.2.4",) + rows[0][6:],
-            "mio 1.3.0 is not in MIO_WAKERS": rows[0][:5] + ("1.3.0",) + rows[0][6:],
         }
         for message, bad in cases.items():
             with self.subTest(message=message):

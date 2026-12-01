@@ -1,25 +1,27 @@
 {
   "schema": "codex-snow-leopard-recipe-v1",
-  "recipe_id": "latest-slf17-rust1.95.0-91259822",
-  "family_id": "slf-17-fcb79d629907",
-  "family_signature_sha256": "fcb79d629907c7cc277e48fb0b6b4651b322c092828d62ae1a125105b813c9cd",
+  "recipe_id": "latest-slf18-rust1.99.1-7d29efee",
+  "family_id": "slf-18-3b4ffc69e815",
+  "family_signature_sha256": "3b4ffc69e815b3dd3d8bc5f04edab695c6167c3c98b11fa32683d1dc1f6f3adc",
   "canary": {
-    "ref": "rust-v0.156.1",
-    "tag_object": "81e8e29b2956dfe9b092c63953a9ed282781e77c",
-    "commit": "b412ff32c417f855c2b2d1581b77058eed87c84b"
+    "ref": "rust-v0.172.0",
+    "tag_object": "fc3036dba44468096953f0e832f3fecd3adc0228",
+    "commit": "3d86e43b075adeba2193ec5c22ac92f55afd82e6"
   },
   "target": {
     "triple": "i686-apple-darwin",
     "minimum_macos": "10.6",
-    "rust_pin": "1.95.0",
-    "compiler_commit": "59807616e1fa2540724bfbac14d7976d7e4a3860",
-    "compiler_patch_sha256": "004520c38675abb331031901a2eb3c8934c7ea805c6289195269468079e8b850"
+    "rust_pin": "1.99.1",
+    "compiler_commit": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+    "compiler_patch_sha256": "57ec16360a0fe0c7e722096cbfa9f24891a1f4123eec8c89e0e2e8bce2d75a39"
   },
   "patch_selection": {
-    "snow_leopard_api_patch": "codex-snow-leopard-api-macos-child.patch",
-    "rustls_auth_patch": "codex-snow-leopard-rustls-auth.patch",
-    "autorelease_patch": "codex-macos-autorelease-pool-network-policy.patch",
-    "verification": "feature-patches"
+    "snow_leopard_api_patch": "codex-snow-leopard-api-modern.patch",
+    "rustls_auth_patch": "codex-snow-leopard-rustls-auth-modern.patch",
+    "autorelease_patch": "codex-macos-autorelease-pool-native-roots.patch",
+    "verification": "i686-patch",
+    "mio_waker": "wake-twice",
+    "native_probes": "src/system_motion.rs+src/screen_reader.rs+src/clock_format.rs"
   },
   "scripts": [
     {
@@ -33,6 +35,10 @@
     {
       "path": "scripts/exclude-x86-from-macos-cfg.py",
       "sha256": "429364fc80da7b368ee2731cb51d4de16ccecf6c10b9f470544b368c97f2b3d4"
+    },
+    {
+      "path": "scripts/exclude-x86-from-macos-files.py",
+      "sha256": "886a51862b1b576415fbcab5b97160529c59995afcfaec049f74af704210c3a2"
     },
     {
       "path": "scripts/fetch-latest-deps.sh",
@@ -52,7 +58,7 @@
     },
     {
       "path": "scripts/stage-latest-cross.sh",
-      "sha256": "a5dac1ac1ce4f8c685c24f45b31628b034054fe597325e98bdb321eb30357536"
+      "sha256": "2cc5b5b72cc85bbdf54d7a9596f1947c52181350f093bdff2847fe55b9287784"
     },
     {
       "path": "scripts/stage-latest-release.sh",
@@ -163,6 +169,10 @@
     {
       "path": "patches/latest/mio-fdupfd-snow-leopard.patch",
       "sha256": "38b5a416e3cdb099a3ce712044f07d16265ac6aef7d7bf641dc85590c55711e9"
+    },
+    {
+      "path": "patches/latest/mio-wake-twice-snow-leopard.patch",
+      "sha256": "71b64f17e02db9b51ec71e14c2eb51e9505d1b79b4ff3340dd5eb1a79393c330"
     },
     {
       "path": "patches/latest/ring-i686-apple-darwin.patch",
@@ -498,7 +508,7 @@
     }
   ],
   "patched_packages": [
-    "mio@1.2.0",
+    "mio@1.2.4",
     "ring@0.17.14",
     "security-framework@2.11.1",
     "serial2@0.2.33",

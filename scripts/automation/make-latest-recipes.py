@@ -10,9 +10,6 @@ recipe; the newest of them is its canary.
 Each recipe pins every script and patch by digest. Changing any of them
 changes the recipe, and a recipe needs its own physical canary before the
 monitor builds with it.
-
-What only some releases need is pinned only by their recipes, so that a
-change to it leaves the other recipes, and what was built with them, alone.
 """
 
 from __future__ import annotations
@@ -33,6 +30,7 @@ SCRIPTS = (
     "scripts/build-latest-cross.sh",
     "scripts/build-latest-release.sh",
     "scripts/exclude-x86-from-macos-cfg.py",
+    "scripts/exclude-x86-from-macos-files.py",
     "scripts/fetch-latest-deps.sh",
     "scripts/latest-toolchain.sh",
     "scripts/lock-local-crates.py",
@@ -66,18 +64,6 @@ TOOLCHAINS = {
         "toolchains/rust-1.99.1-snow-leopard.patch",
     ),
 }
-# How the Darwin waker of each mio version reaches the thread that polls:
-#   "setup"     registers an EVFILT_USER event once and triggers it on every
-#               wake. Works on Mac OS X 10.6.
-#   "one-shot"  adds a one-shot event and triggers it in the same change on
-#               every wake. 10.6 does not trigger in the change that adds, so
-#               every other wake is lost. These releases are staged by
-#               WAKER_STAGE_SCRIPT, which patches the staged copy of mio.
-# A version that is not listed is refused: read `wake` in its
-# src/sys/unix/selector/kqueue.rs, then list it.
-MIO_WAKERS = {"1.2.0": "setup", "1.2.4": "one-shot"}
-WAKER_STAGE_SCRIPT = "scripts/stage-latest-waker-release.sh"
-WAKER_PATCH = "patches/mio-waker/mio-wake-twice-snow-leopard.patch"
 # Crates the staged manifest replaces, in the order the build reports them.
 LOCAL_CRATES = ("mio", "ring", "security-framework", "serial2", "tokio", "webbrowser")
 LOCAL_SECURITY_FRAMEWORK = "2.11.1"
@@ -119,16 +105,16 @@ def build(args: argparse.Namespace) -> list[dict[str, object]]:
         row["family_signature_sha256"]: row["family_id"] for row in read_tsv(args.families)
     }
     classified = {row["ref"]: row for row in read_tsv(args.classification)}
-    script_paths = list(SCRIPTS)
-    patch_paths = list(PATCH_FILES) + [
-        path.relative_to(root).as_posix()
-        for path in sorted((root / PATCH_TREE).rglob("*"))
-        if path.is_file()
-    ]
-    scripts = hashed(root, script_paths)
-    patches = hashed(root, patch_paths)
-    waker_scripts = hashed(root, script_paths + [WAKER_STAGE_SCRIPT])
-    waker_patches = hashed(root, patch_paths + [WAKER_PATCH])
+    scripts = hashed(root, list(SCRIPTS))
+    patches = hashed(
+        root,
+        list(PATCH_FILES)
+        + [
+            path.relative_to(root).as_posix()
+            for path in sorted((root / PATCH_TREE).rglob("*"))
+            if path.is_file()
+        ],
+    )
 
     groups: dict[tuple[str, ...], list[dict[str, str]]] = {}
     for row in read_tsv(args.layouts):
@@ -157,11 +143,6 @@ def build(args: argparse.Namespace) -> list[dict[str, object]]:
             raise RecipeError(f"{ref}: security-framework {LOCAL_SECURITY_FRAMEWORK} is not locked")
         if any("," in value or not value for value in locked.values()):
             raise RecipeError(f"{ref}: a replaced crate is locked at no or several versions")
-        if locked["mio"] not in MIO_WAKERS:
-            raise RecipeError(
-                f"{ref}: mio {locked['mio']} is not in MIO_WAKERS; read how its Darwin "
-                "waker wakes before building with it"
-            )
         packages = ",".join(f"{name}@{locked[name]}" for name in LOCAL_CRATES)
         key = (signature, row["rust_pin"], packages, row["selection"])
         groups.setdefault(key, []).append(row)
@@ -178,11 +159,6 @@ def build(args: argparse.Namespace) -> list[dict[str, object]]:
         canary_release = classified[canary["ref"]]
         compiler_commit, compiler_patch = TOOLCHAINS[pin]
         family_id = families[signature]
-        patch_selection = dict(item.split("=", 1) for item in selection.split(";") if item)
-        mio_version = dict(item.split("@", 1) for item in packages.split(","))["mio"]
-        one_shot_waker = MIO_WAKERS[mio_version] == "one-shot"
-        if one_shot_waker:
-            patch_selection["mio_waker_patch"] = Path(WAKER_PATCH).name
         manifest: dict[str, object] = {
             "schema": SCHEMA,
             "recipe_id": "",
@@ -200,9 +176,11 @@ def build(args: argparse.Namespace) -> list[dict[str, object]]:
                 "compiler_commit": compiler_commit,
                 "compiler_patch_sha256": sha256(root / compiler_patch),
             },
-            "patch_selection": patch_selection,
-            "scripts": waker_scripts if one_shot_waker else scripts,
-            "patches": waker_patches if one_shot_waker else patches,
+            "patch_selection": dict(
+                item.split("=", 1) for item in selection.split(";") if item
+            ),
+            "scripts": scripts,
+            "patches": patches,
             "patched_packages": packages.split(","),
         }
         # The identifier names what the recipe is for and commits to its inputs.
@@ -222,7 +200,7 @@ def build(args: argparse.Namespace) -> list[dict[str, object]]:
                     "recipe_kind": "latest",
                     "manifest_path": manifest_path,
                     "recipe_digest": "",
-                    "stage_script": WAKER_STAGE_SCRIPT if one_shot_waker else STAGE_SCRIPT,
+                    "stage_script": STAGE_SCRIPT,
                     "build_script": BUILD_SCRIPT,
                     "patched_packages": packages.split(","),
                     "canary_ref": canary["ref"],
