@@ -395,6 +395,9 @@ jobs:
           CODEX_SL_UPSTREAM_REPO: ${{ vars.CODEX_SL_UPSTREAM_REPO }}
           CODEX_SL_WORK_ROOT: ${{ vars.CODEX_SL_WORK_ROOT }}
           CODEX_SL_TARGET_ROOT: ${{ vars.CODEX_SL_TARGET_ROOT }}
+          # Where large builds on this machine take turns; empty means the
+          # builder has the machine to itself.
+          CODEX_SL_BUILD_SLOT_LOCK: ${{ vars.CODEX_SL_BUILD_SLOT_LOCK }}
           RELEASE_REF: ${{ matrix.ref }}
           RELEASE_TAG_OBJECT: ${{ matrix.tag_object }}
           RELEASE_COMMIT: ${{ matrix.commit }}

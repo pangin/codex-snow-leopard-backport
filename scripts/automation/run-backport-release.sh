@@ -187,6 +187,11 @@ if [[ -n "${CODEX_SL_TARGET_ROOT:-}" ]]; then
     export CARGO_TARGET_DIR="$CODEX_SL_TARGET_ROOT/$release_ref"
 fi
 
+# From here on the release is staged and compiled, which is what needs the
+# builder's memory: wait for the turn if large builds take turns here.
+. "$script_root/scripts/automation/build-slot.sh"
+take_build_slot
+
 "$script_root/$stage_script" "$checkout"
 binary=$("$script_root/$build_script" "$checkout" | tail -n 1)
 if [[ ! -f "$binary" ]]; then
