@@ -63,5 +63,19 @@ class ScriptModes(unittest.TestCase):
         self.assertGreater(checked, 40)
 
 
+class ShellsStartedByTests(unittest.TestCase):
+    def test_no_test_starts_bash_by_its_bare_name(self) -> None:
+        # On Windows the first "bash" a new process finds is System32's
+        # launcher of the Windows Subsystem for Linux, which starts a
+        # distribution instead of running the script. Tests name Git's shell
+        # there, as test_runtime_probe.py does.
+        bare = '["' + 'bash"'
+        offenders = [
+            path.name for path in sorted((ROOT / "tests").glob("test_*.py"))
+            if bare in path.read_text(encoding="utf-8").replace(" ", "")
+        ]
+        self.assertEqual(offenders, [])
+
+
 if __name__ == "__main__":
     unittest.main()

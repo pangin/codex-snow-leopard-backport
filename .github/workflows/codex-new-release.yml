@@ -462,6 +462,21 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # The archive under the work root keeps the binary. The checkout and the
+      # objects of one release are several gigabytes and would stay for good;
+      # after a failed build they would also be what the next attempt starts on.
+      - name: Remove the checkout and the intermediate objects
+        if: always()
+        shell: bash
+        env:
+          CODEX_SL_UPSTREAM_REPO: ${{ vars.CODEX_SL_UPSTREAM_REPO }}
+          CODEX_SL_WORK_ROOT: ${{ vars.CODEX_SL_WORK_ROOT }}
+          CODEX_SL_TARGET_ROOT: ${{ vars.CODEX_SL_TARGET_ROOT }}
+          RELEASE_REF: ${{ matrix.ref }}
+        run: |
+          set -euo pipefail
+          scripts/automation/clean-backport-work.sh "$RELEASE_REF" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+
   finalize:
     name: Persist observed, built, and physically completed release state
     needs: [detect, backport]
