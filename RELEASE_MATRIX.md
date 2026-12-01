@@ -67,14 +67,14 @@ registry names today. Builds made with an earlier version of a recipe stay in
 the ledger as history.
 
 Every final release routes to a recipe.
-<!-- gates:begin -->Seven recipes have a physical canary and route their 23 releases as `ready`; the canaries are `rust-v0.4.0`, `rust-v0.10.0`, `rust-v0.11.0`, `rust-v0.21.0`, `rust-v0.23.0`, `rust-v0.44.0` and `rust-v0.172.0`.<!-- gates:end -->
+<!-- gates:begin -->Eight recipes have a physical canary and route their 30 releases as `ready`; the canaries are `rust-v0.4.0`, `rust-v0.10.0`, `rust-v0.11.0`, `rust-v0.21.0`, `rust-v0.23.0`, `rust-v0.44.0`, `rust-v0.170.0` and `rust-v0.172.0`.<!-- gates:end -->
 The counts in this section are written by `scripts/automation/status-sentences.py`
 from the tables. The table reads:
 
 | Releases | State |
 | ---: | --- |
-| 42 | 0.149.0 to 0.172.0, latest track. `rust-v0.172.0` is built, passed every device check and is installed on the Mac. <!-- latest-progress:begin -->Built with the current recipes: 2 of 42 (0.171.0 to 0.172.0), all of them run on the Mac.<!-- latest-progress:end --> The first device run of 0.172.0 found three faults (README, "What the kit changes"), every recipe of the track changed with their fixes, and the ten builds made before that (0.165.0 to 0.172.0) are history. The batch builds the track again, newest first. `rust-v0.155.1` also has the earlier binary that was the Mac's default until 2026-12-01 |
-| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 24 recipes. All stage against their own commits and one release of every layout type-checks (below). <!-- older-progress:begin -->Built: 39 of 144 (0.2.0 to 0.44.0), all of them run on the Mac.<!-- older-progress:end --> A release counts as run on the Mac when its binary passed the device checks that apply to it. One batch builds 0.2.0 to 0.98.0; the releases from 0.99.0 need the large memory slot and follow the latest track |
+| 42 | 0.149.0 to 0.172.0, latest track. `rust-v0.172.0` is built, passed every device check and is installed on the Mac. <!-- latest-progress:begin -->Built with the current recipes: 3 of 42 (0.170.0 to 0.172.0), all of them run on the Mac.<!-- latest-progress:end --> The first device run of 0.172.0 found three faults (README, "What the kit changes"), every recipe of the track changed with their fixes, and the ten builds made before that (0.165.0 to 0.172.0) are history. The batch builds the track again, newest first. `rust-v0.155.1` also has the earlier binary that was the Mac's default until 2026-12-01 |
+| 144 | 0.2.0 to 0.148.0 without 0.11.0, older track, 24 recipes. All stage against their own commits and one release of every layout type-checks (below). <!-- older-progress:begin -->Built: 40 of 144 (0.2.0 to 0.45.0); run on the Mac: 39 (0.2.0 to 0.44.0).<!-- older-progress:end --> A release counts as run on the Mac when its binary passed the device checks that apply to it. One batch builds 0.2.0 to 0.98.0; the releases from 0.99.0 need the large memory slot and follow the latest track |
 | 1 | `rust-v0.11.0`: rebuilt and statically verified through its reviewed recipe; the earlier binary is complete on the Mac |
 
 What the older track has been checked with, each for i686-apple-darwin with

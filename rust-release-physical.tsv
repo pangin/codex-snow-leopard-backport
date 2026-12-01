@@ -1,6 +1,7 @@
 ref	binary_sha256	note
 rust-v0.172.0	5ed7bbb050e7e0dc21b7ff531ce3b8320f527799ed13b0ca0bf7910677bdd950	version; help; terminal UI (sign-in menu, device-code screen); completion; sign-in checks: status, API key, browser callback wait, device authorisation polling; on the Mac, 2026-12-01
 rust-v0.171.0	6b5370a9ab8f3be3d9ca39fdbcc6f2426cbce58926b068358273c3f5e77bf774	version; help; terminal UI (sign-in menu, device-code screen); completion; sign-in checks: status, API key, device authorisation polling; on the Mac, 2026-12-01
+rust-v0.170.0	acb1f9b4317689bf90403037d22bef6b6ea2728871b70974a152c17f699627da	version; help; terminal UI (sign-in menu, device-code screen); completion; sign-in checks: status, API key, device authorisation polling; on the Mac, 2026-12-01
 rust-v0.155.1	a25c392d1bc5f45674575bbb8504ae12491e42c778b672c6ccdae5d33f1681d8	version, help and sign-in checks on the Mac, 2026-09; the default codex until 2026-12-01, kept on the builder for rollback
 rust-v0.44.0	bc6f2542f3e3174689436f8f0fd0af050ee0735bd28fb5efb9afaf2e5fc7b0c9	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; on the Mac, 2026-12-01
 rust-v0.42.0	6fe62175a8c93da2613e1607d3c4f65ed0f00c9c9246e563fed5a09bb16c8517	version; help; terminal UI (sign-in menu); completion; sign-in checks: status, API key; on the Mac, 2026-12-01
