@@ -13,6 +13,10 @@ Sources:
               results, any number; for a release in several, the last one wins
   --ledger    backport-batch.py ledgers, any number, read in the order given
   --physical  releases completed on the Mac, optional (ref, binary_sha256, note)
+
+build is "built" for a build made with the recipe the registry names today,
+"built earlier" where the only binary on record is one that ran on the Mac
+before the recipe changed, "failed at STEP", or "not built".
 """
 
 from __future__ import annotations
@@ -105,9 +109,13 @@ def build_report(args: argparse.Namespace) -> list[dict[str, str]]:
 
         done = physical.get(ref)
         if done:
-            if row["binary_sha256"] in ("", done["binary_sha256"]):
+            if row["binary_sha256"] == done["binary_sha256"]:
+                row.update(verification="physical", detail=done["note"])
+            elif not row["binary_sha256"]:
+                # No build with today's recipe is in the ledgers: the binary
+                # that ran on the Mac was made before the recipe changed.
                 row.update(binary_sha256=done["binary_sha256"], verification="physical",
-                           build="built", detail=done["note"])
+                           build="built earlier", detail=done["note"])
             else:
                 row["detail"] = (
                     f"{row['detail']}; an earlier build {done['binary_sha256'][:12]} "

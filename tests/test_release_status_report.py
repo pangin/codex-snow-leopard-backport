@@ -158,12 +158,19 @@ class ReleaseStatusReport(unittest.TestCase):
         self.assertEqual((rebuilt["binary_sha256"], rebuilt["verification"]), ("3" * 64, "static"))
         self.assertIn("an earlier build 444444444444 is complete on the Mac", rebuilt["detail"])
 
-        # Without a newer build, the verified binary is the release's record.
+        # Without a build of today's recipe, the verified binary is the
+        # release's record, and the row says that it is an earlier one.
         write_tsv(self.physical, ("ref", "binary_sha256", "note"),
-                  [("rust-v0.10.0", "5" * 64, "checks on the Mac")])
-        verified = self.report()["rust-v0.10.0"]
+                  [("rust-v0.10.0", "5" * 64, "checks on the Mac"),
+                   ("rust-v0.172.0", "2" * 64, "checks on the Mac, 2026-12")])
+        rows = self.report()
+        verified = rows["rust-v0.10.0"]
         self.assertEqual((verified["build"], verified["verification"], verified["binary_sha256"]),
-                         ("built", "physical", "5" * 64))
+                         ("built earlier", "physical", "5" * 64))
+        # The build of today's recipe that ran on the Mac is simply built.
+        current = rows["rust-v0.172.0"]
+        self.assertEqual((current["build"], current["verification"], current["detail"]),
+                         ("built", "physical", "checks on the Mac, 2026-12"))
 
 
 if __name__ == "__main__":
