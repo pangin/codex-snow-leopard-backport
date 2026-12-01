@@ -103,7 +103,7 @@ It copies the candidate to `~/codex-candidates/<version>-<digest>/` and runs, wi
 
 No check completes a sign-in: nobody uses the one-time codes, and signing in to an account is the owner's step. What each check printed stays on the Mac under the candidate's `logs/`; the builder keeps a redacted copy and the digest the Mac computed for each file.
 
-`scripts/automation/record-physical-canary.py` turns such a run and the record of the build (the ledger row of a batch, or the build receipt of a monitor run) into release-state records and a physical receipt. It writes nothing unless that record, the archived binary, the file the Mac checked, the machine and every check agree. `import-physical-canary-gates.py` makes the receipt of a recipe's canary that recipe's gate.
+`scripts/automation/record-physical-canary.py` turns such a run and the record of the build (the ledger row of a batch, or the build receipt of a monitor run) into release-state records and a physical receipt. It writes nothing unless that record, the archived binary, the file the Mac checked, the machine and every check agree. `import-physical-canary-gates.py` makes the receipt of a recipe's canary that recipe's gate. `scripts/automation/built-without-receipt.py KIT LEDGER` lists the builds of a batch that still wait for such a run: those made with the recipe the registry names today, and no others.
 
 With `--install DIR`, and only after every check passed, it copies the currently installed binary back to `DIR`, compares digests, switches `~/.local/bin/codex` to the candidate with `install-on-snow-leopard.sh`, and confirms from a new login shell that `codex` is the candidate. Earlier versions stay on the Mac beside it; settings, credentials and history are not touched.
 
@@ -174,6 +174,7 @@ The deployed workflow was exercised on 2026-11-30 and 2026-12-01 with these runs
 | `46609420044` | Scheduled run | Found seven new prerelease tags and recorded them without queueing them; routed the still pending `rust-v0.172.0`, still `canary_required`; nothing built |
 | `46625865015` | Dispatch `rust-v0.172.0` after its recipe's canary had run on the Mac | Routed `ready`; built on the self-hosted builder in 72 minutes with the patched Rust 1.99.1; 341,356,916 bytes, SHA-256 `fc24b23b25d726249096b303d66c83c96674ec67f43949d504363ba600ef6128`, the same digest in the build receipt, in the uploaded artifact and on the build volume; state `awaiting_physical` |
 | `46641034780` | Import the receipt of that binary's run on the Mac (probes, version, help, terminal UI, sign-in checks without the browser step, completion) | Receipt accepted against the build receipt and the inventory; `rust-v0.172.0` is `complete` in the stored state; nothing built |
+| `46643897399` | Import the receipt of the Mac run of the `rust-v0.11.0` binary that run `46444877281` built | `rust-v0.11.0` is `complete`; no release is left `awaiting_physical` |
 
 The builder's `rust-v0.172.0` is not the file the batch built and the Mac has installed (`5ed7bbb0...`): the two have the same size and the same load commands, and differ because the path of the target directory, which the builder and the batches each have their own, reaches the binary through generated sources. Each of the two files was run on the Mac. `rust-v0.11.0` came out identical from both.
 
