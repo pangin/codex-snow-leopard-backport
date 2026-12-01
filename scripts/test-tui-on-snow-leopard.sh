@@ -5,8 +5,9 @@
 # other device checks starts it: --version, --help, the login subcommands and
 # `completion` all return before the UI exists. This runs the binary in a
 # pseudo-terminal with an isolated home and checks that the first screen of
-# a signed-out Codex appears (its sign-in choices), that the process is still
-# there a while later, and that Ctrl-C ends it.
+# a signed-out Codex appears, that the process is still there a while later,
+# and that it leaves when asked. The first screen is the sign-in menu; the
+# earliest releases show a notice to run `codex login` first instead.
 #
 # Where the screen offers "Sign in with Device Code" it also takes that path
 # as far as it goes without an account: Codex asks the sign-in service for a
@@ -158,9 +159,17 @@ exec 3>"$root/keys"
 responder_pid=$!
 
 started=
+first_screen=
 waited=0
 while [ "$waited" -lt "$start_limit" ]; do
-    if screen_text | grep -q 'Sign in with ChatGPT'; then
+    words=$(screen_text | tr '\n' ' ')
+    case "$words" in
+        *"Sign in with ChatGPT"*) first_screen=sign-in ;;
+        *) if printf '%s\n' "$words" | grep -E -q 'Login +using +.codex +login.'; then
+               first_screen=login-required
+           fi ;;
+    esac
+    if [ -n "$first_screen" ]; then
         started=$waited
         break
     fi
@@ -173,7 +182,7 @@ while [ "$waited" -lt "$start_limit" ]; do
     waited=$((waited + 1))
 done
 if [ -z "$started" ]; then
-    fail "the terminal UI did not show its sign-in screen within $start_limit seconds"
+    fail "the terminal UI did not show its first screen within $start_limit seconds"
 fi
 
 # It has to stay: a UI that draws one frame and dies is not a UI.
@@ -226,11 +235,15 @@ while [ "$waited" -lt "$exit_limit" ]; do
         left=$waited
         break
     fi
+    if [ "$first_screen" = login-required ] && [ "$waited" -eq 5 ]; then
+        # The notice of the earliest releases is left with q.
+        printf 'q' >&3 2>/dev/null || true
+    fi
     sleep 1
     waited=$((waited + 1))
 done
 if [ -z "$left" ]; then
-    fail "the terminal UI did not leave within $exit_limit seconds of Ctrl-C"
+    fail "the terminal UI did not leave within $exit_limit seconds of being asked to"
 fi
 wait "$session_pid" >/dev/null 2>&1 || true
 session_pid=
@@ -240,7 +253,7 @@ if [ "$faults" != 0 ]; then
     fail "the terminal UI printed $faults line(s) of runtime faults"
 fi
 
-echo "tui_first_screen=sign-in"
+echo "tui_first_screen=$first_screen"
 echo "tui_start_seconds=$started"
 echo "tui_device_code=$device_code"
 if [ -n "$code_seconds" ]; then

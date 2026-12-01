@@ -191,7 +191,7 @@ def facts(device: dict[str, Any], version: str) -> dict[str, Any]:
         raise RecordError("the smoke log does not show a passed help check")
     if completion_bytes is None or int(completion_bytes.group(1)) <= 0 or "functional-probe:PASS" not in completion:
         raise RecordError("the completion log does not show a passed functional probe")
-    if "tui_first_screen=sign-in" not in tui or "test-tui-on-snow-leopard: PASS" not in tui:
+    if "tui_first_screen=" not in tui or "test-tui-on-snow-leopard: PASS" not in tui:
         raise RecordError("the tui log does not show the terminal UI starting and leaving")
     result: dict[str, Any] = {
         "version_output": reported.group(1),
