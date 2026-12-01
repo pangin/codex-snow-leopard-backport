@@ -114,7 +114,7 @@ that the service answered. The Mac's default `codex` is this one:
 
 | Ref | Family | Highest validated stage | Exact binary SHA-256 | Remaining gates |
 | --- | --- | --- | --- | --- |
-| `rust-v0.172.0` | `slf-18-3b4ffc69e815` | `complete` on 2026-12-02: locked cross-build with patched Rust 1.99.1 and every HTTP client on Rustls, static verification, and on the physical Mac the probes, version, help, terminal UI, the sign-in checks, a request to the API that the service refused with 401 over HTTPS and over the WebSocket, and completion. Installed as the default `codex` | `803c6ef265e1caf94ebfa8712d573a2911f221b73392114e80faaa59e6554533` (recipe `latest-slf18-rust1.99.1-172f680f`) | None for this physical ref. Signing in to an account is the owner's step |
+| `rust-v0.172.0` | `slf-18-3b4ffc69e815` | `complete` on 2026-12-02: locked cross-build with patched Rust 1.99.1 and every HTTP client on Rustls, static verification, and on the physical Mac the probes, version, help, terminal UI, the sign-in checks, a request to the API that the service refused with 401 over HTTPS and over the WebSocket, and completion. Installed as the default `codex`. A second build in the same paths, five hours later, gave the same file | `803c6ef265e1caf94ebfa8712d573a2911f221b73392114e80faaa59e6554533` (recipe `latest-slf18-rust1.99.1-172f680f`) | None for this physical ref. Signing in to an account is the owner's step |
 
 ### Milestones from before the checks sent a request to the API
 
