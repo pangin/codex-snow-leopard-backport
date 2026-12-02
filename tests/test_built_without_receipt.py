@@ -76,10 +76,26 @@ class BuiltWithoutReceipt(unittest.TestCase):
         self.add("rust-v0.171.0", "latest-new", "a" * 64, sha="5")
         self.assertEqual([row[:2] for row in self.listed()], [["rust-v0.171.0", "5" * 64]])
 
+    def receipt(self, ref: str, sha: str) -> None:
+        (self.kit / f"artifacts/receipts/{ref}-physical.json").write_text(
+            json.dumps({"ref": ref, "binary": {"sha256": sha}}), encoding="utf-8")
+
     def test_failed_builds_and_releases_with_a_receipt_are_left_out(self) -> None:
         self.add("rust-v0.9.0", "older-one", "b" * 64, result="failed")
-        self.add("rust-v0.10.0", "older-one", "b" * 64)
-        (self.kit / "artifacts/receipts/rust-v0.10.0-physical.json").write_text("{}", encoding="utf-8")
+        self.add("rust-v0.10.0", "older-one", "b" * 64, sha="4")
+        self.receipt("rust-v0.10.0", "4" * 64)
+        self.assertEqual(self.listed(), [])
+
+    def test_the_receipt_of_another_binary_does_not_count(self) -> None:
+        # The release ran on the Mac when its recipe was another; the build
+        # of today is a different file and has not.
+        self.add("rust-v0.44.0", "older-one", "b" * 64, sha="7")
+        self.receipt("rust-v0.44.0", "6" * 64)
+        self.assertEqual([row[:2] for row in self.listed()], [["rust-v0.44.0", "7" * 64]])
+        # A receipt that cannot be read is no receipt either.
+        (self.kit / "artifacts/receipts/rust-v0.44.0-physical.json").write_text("{}", encoding="utf-8")
+        self.assertEqual([row[0] for row in self.listed()], ["rust-v0.44.0"])
+        self.receipt("rust-v0.44.0", "7" * 64)
         self.assertEqual(self.listed(), [])
 
     def test_named_releases_narrow_the_list(self) -> None:

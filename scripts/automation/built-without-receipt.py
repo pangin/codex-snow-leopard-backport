@@ -8,6 +8,10 @@ each release that was made with the recipe the registry names today and has no
 receipt in KIT_ROOT/artifacts/receipts, oldest release first. Builds made with
 an earlier version of a recipe are history and are not listed: the recorder
 would refuse them. With REFs, only those releases are considered.
+
+A receipt is the receipt of one binary. The one a release has from a build
+made with an earlier version of its recipe says nothing about the build of
+today, which is listed until it has its own.
 """
 import csv
 import json
@@ -17,6 +21,14 @@ import sys
 
 def version(ref):
     return tuple(int(part) for part in ref[len("rust-v"):].split("."))
+
+
+def receipt_binary(path):
+    """The digest of the binary a receipt is for, or nothing."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))["binary"]["sha256"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def main(argv):
@@ -39,9 +51,9 @@ def main(argv):
     for ref in sorted(latest, key=version):
         if wanted and ref not in wanted:
             continue
-        if (kit / "artifacts" / "receipts" / f"{ref}-physical.json").is_file():
-            continue
         row = latest[ref]
+        if receipt_binary(kit / "artifacts" / "receipts" / f"{ref}-physical.json") == row["binary_sha256"]:
+            continue
         print(f"{ref}\t{row['binary_sha256']}\t{row['artifact_dir']}")
     return 0
 
