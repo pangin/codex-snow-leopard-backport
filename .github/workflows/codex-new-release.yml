@@ -3,7 +3,7 @@ name: Codex Snow Leopard release monitor
 on:
   schedule:
     # Avoid the start of the hour, when scheduled Actions are most delayed.
-    - cron: "37 */6 * * *"
+    - cron: "41 */6 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
