@@ -236,7 +236,12 @@ if screen_text | tr '\n' ' ' | grep -E -q '2\. +Sign in with Device Code'; then
     mark=$(capture_bytes)
     printf '\033' >&3 2>/dev/null || true
     status=0
-    wait_for_text "$mark" 'Press enter to continue' 20 || status=$?
+    # The terminal UI redraws only the cells that change, so what it writes
+    # after Escape is the difference between the two screens: where the
+    # device-code screen said "Press Esc to cancel", rust-v0.94.0 wrote only
+    # "nter to continue". Either text that only the sign-in choices have,
+    # written after Escape, shows that they are back.
+    wait_for_text "$mark" 'nter to continue|Sign in with ChatGPT' 20 || status=$?
     if [ "$status" -ne 0 ]; then
         fail "Escape did not lead back from the device-code screen to the sign-in choices"
     fi
