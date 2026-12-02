@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import importlib.util
+import io
+import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,6 +70,97 @@ class FailureClassification(unittest.TestCase):
         )
         self.assertEqual(batch.failure(""), ("fetch", "no output"))
         self.assertLessEqual(len(batch.failure("error: " + "x" * 1000)[1]), 300)
+
+
+CRASH = ("error: rustc interrupted by SIGSEGV, printing backtrace\n"
+         "/toolchain/lib/librustc_driver.so(+0x1afcdf6)[0x7cf2ba7e2df6]\n"
+         "error: could not compile `codex-core` (lib)\n")
+
+
+class CompilerCrash(unittest.TestCase):
+    def test_a_compiler_that_died_on_a_signal_is_told_from_a_release_that_does_not_compile(self) -> None:
+        for text in (
+            CRASH,
+            "process didn't exit successfully: `rustc --crate-name x` (signal: 11, SIGSEGV: invalid memory reference)",
+            "error: rustc interrupted by SIGBUS, printing backtrace",
+        ):
+            self.assertIsNotNone(batch.CRASHED_RE.search(text), text)
+        for text in (
+            "error[E0432]: unresolved import `crate::missing`\nerror: could not compile `codex-core` (lib)",
+            # Killed by the kernel for lack of memory: the build script's own case.
+            "process didn't exit successfully: `rustc --crate-name x` (signal: 9, SIGKILL: kill)",
+            "a compiler was killed for lack of memory; finishing with one job",
+            # Words of a test or a comment, not of a compiler that died.
+            "test tool_reports_sigsegv ... ok",
+        ):
+            self.assertIsNone(batch.CRASHED_RE.search(text), text)
+
+
+class CrashRetry(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.ledger = self.root / "ledger.tsv"
+        self.refs = self.root / "refs.txt"
+        self.attempts: list[tuple[str, int]] = []
+
+    def run_batch(self, refs: list[str], outcomes: dict[str, list[dict[str, object]]],
+                  *arguments: str) -> str:
+        """Run the batch with a build step that returns the given rows in turn."""
+        self.refs.write_text("\n".join(refs) + "\n", encoding="utf-8")
+
+        def build_one(ref, args, scratch):
+            self.attempts.append((ref, args.attempt))
+            return dict(outcomes[ref].pop(0), ref=ref)
+
+        environment = {name: str(self.root) for name in
+                       ("CODEX_SL_UPSTREAM_REPO", "CODEX_SL_WORK_ROOT", "CODEX_SL_TARGET_ROOT", "CARGO_HOME")}
+        printed = io.StringIO()
+        with mock.patch.object(batch, "build_one", build_one), \
+                mock.patch.dict(os.environ, environment), contextlib.redirect_stdout(printed):
+            status = batch.main([str(self.refs), "--ledger", str(self.ledger), "--run-id", "t", *arguments])
+        self.assertEqual(status, 0)
+        return printed.getvalue()
+
+    def rows(self) -> list[dict[str, str]]:
+        with self.ledger.open(encoding="utf-8", newline="") as stream:
+            return list(csv.DictReader(stream, delimiter="\t"))
+
+    CRASHED = {"result": "failed", "stage": "compile", "compiler_crashed": True,
+               "detail": "exit 1: error: rustc interrupted by SIGSEGV, printing backtrace"}
+    BROKEN = {"result": "failed", "stage": "compile", "compiler_crashed": False,
+              "detail": "exit 101: error[E0432]: unresolved import"}
+    BUILT = {"result": "built", "stage": "archive", "binary_sha256": "b" * 64}
+
+    def test_a_release_whose_compiler_crashed_is_built_once_more(self) -> None:
+        printed = self.run_batch(
+            ["rust-v0.63.0", "rust-v0.62.0"],
+            {"rust-v0.63.0": [self.CRASHED, self.BUILT], "rust-v0.62.0": [self.BUILT]},
+        )
+        # From a new checkout: the attempt is part of every path of a build.
+        self.assertEqual(self.attempts, [("rust-v0.63.0", 1), ("rust-v0.63.0", 2), ("rust-v0.62.0", 1)])
+        # The crash stays on record, before the build that followed it.
+        self.assertEqual([(row["ref"], row["result"]) for row in self.rows()],
+                         [("rust-v0.63.0", "failed"), ("rust-v0.63.0", "built"), ("rust-v0.62.0", "built")])
+        self.assertIn("SIGSEGV", self.rows()[0]["detail"])
+        self.assertNotIn("compiler_crashed", self.rows()[0])
+        self.assertIn("rust-v0.63.0\tthe compiler died on a signal; building once more", printed)
+        self.assertIn("built: 2; compiler crashed, built again: 1", printed)
+
+    def test_it_is_built_again_once_and_no_more(self) -> None:
+        self.run_batch(["rust-v0.63.0"], {"rust-v0.63.0": [self.CRASHED, self.CRASHED, self.BUILT]})
+        self.assertEqual(self.attempts, [("rust-v0.63.0", 1), ("rust-v0.63.0", 2)])
+        self.assertEqual([row["result"] for row in self.rows()], ["failed", "failed"])
+
+    def test_a_release_that_does_not_compile_is_not_built_again(self) -> None:
+        self.run_batch(["rust-v0.63.0"], {"rust-v0.63.0": [self.BROKEN, self.BUILT]})
+        self.assertEqual(self.attempts, [("rust-v0.63.0", 1)])
+        self.assertEqual([row["result"] for row in self.rows()], ["failed"])
+
+    def test_the_retry_can_be_turned_off(self) -> None:
+        self.run_batch(["rust-v0.63.0"], {"rust-v0.63.0": [self.CRASHED, self.BUILT]}, "--crash-retries", "0")
+        self.assertEqual(self.attempts, [("rust-v0.63.0", 1)])
 
 
 class Ledger(unittest.TestCase):

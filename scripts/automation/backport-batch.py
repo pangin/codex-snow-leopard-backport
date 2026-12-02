@@ -13,6 +13,14 @@ on the Mac. Nothing here touches the Mac or any installed Codex.
 The ledger is a TSV that is only ever appended to. A release that already has
 a ``built`` row for the same recipe digest is skipped, so an interrupted batch
 can simply be started again.
+
+A compiler that dies on a signal (``rustc interrupted by SIGSEGV``) says
+nothing about the release: on the builder this was written for it happened
+three times in one day, each time in another place of the compiler, and the
+same inputs built the next time. Such a failure is recorded like any other
+and the release is then built once more, from a new checkout and an empty
+target directory. A compiler the kernel killed for lack of memory is not
+this case; the build script deals with that itself.
 """
 
 from __future__ import annotations
@@ -61,6 +69,12 @@ STEPS = (
     ("verify", re.compile(r"verify-snow-leopard-binary: PASS")),
 )
 ERROR_RE = re.compile(r"^(?:error|fatal)\b.*$", re.M)
+# What a compiler that died on a signal of its own leaves in the log: rustc's
+# handler names the signal, and where there is no handler Cargo does.
+CRASHED_RE = re.compile(
+    r"rustc interrupted by SIG(?:SEGV|BUS|ILL|ABRT|FPE)"
+    r"|\(signal: [0-9]+, SIG(?:SEGV|BUS|ILL|ABRT|FPE)\b"
+)
 
 
 def sha256(path: Path) -> str:
@@ -202,6 +216,8 @@ def build_one(ref: str, args: argparse.Namespace, scratch: Path) -> dict[str, ob
                 else "",
             )
         stage, detail = failure(log_text)
+        # Not a column of the ledger: tells the batch to build once more.
+        row["compiler_crashed"] = CRASHED_RE.search(log_text) is not None
         return finish("failed", stage=stage, detail=f"exit {process.returncode}: {detail}")
     finally:
         # The archive holds the binary; the checkout and the intermediate
@@ -227,6 +243,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ledger", required=True, type=Path)
     parser.add_argument("--run-id", default="batch", help="names the worktrees, logs and archives")
     parser.add_argument("--attempt", type=int, default=1)
+    parser.add_argument("--crash-retries", type=int, default=1,
+                        help="how often a release is built again after its compiler died on a signal")
     parser.add_argument("--keep-work", action="store_true", help="keep checkouts and target directories")
     args = parser.parse_args(argv)
     for required in ("CODEX_SL_UPSTREAM_REPO", "CODEX_SL_WORK_ROOT", "CODEX_SL_TARGET_ROOT", "CARGO_HOME"):
@@ -241,18 +259,26 @@ def main(argv: list[str] | None = None) -> int:
     scratch.mkdir(parents=True, exist_ok=True)
     counts: dict[str, int] = {}
     for ref in refs:
-        row = build_one(ref, args, scratch)
-        if not row:
-            print(f"{ref}\talready built", flush=True)
-            counts["already built"] = counts.get("already built", 0) + 1
-            continue
-        append(args.ledger, row)
-        counts[str(row["result"])] = counts.get(str(row["result"]), 0) + 1
-        print(
-            f"{ref}\t{row['result']}\t{row.get('stage', '')}\t{row.get('seconds', '')}s\t"
-            f"{row.get('binary_sha256', '') or row.get('detail', '')}",
-            flush=True,
-        )
+        attempt = args.attempt
+        while True:
+            row = build_one(ref, argparse.Namespace(**{**vars(args), "attempt": attempt}), scratch)
+            if not row:
+                print(f"{ref}\talready built", flush=True)
+                counts["already built"] = counts.get("already built", 0) + 1
+                break
+            append(args.ledger, row)
+            again = bool(row.get("compiler_crashed")) and attempt - args.attempt < args.crash_retries
+            name = "compiler crashed, built again" if again else str(row["result"])
+            counts[name] = counts.get(name, 0) + 1
+            print(
+                f"{ref}\t{row['result']}\t{row.get('stage', '')}\t{row.get('seconds', '')}s\t"
+                f"{row.get('binary_sha256', '') or row.get('detail', '')}",
+                flush=True,
+            )
+            if not again:
+                break
+            print(f"{ref}\tthe compiler died on a signal; building once more", flush=True)
+            attempt += 1
     print("; ".join(f"{name}: {count}" for name, count in sorted(counts.items())), flush=True)
     return 0
 
