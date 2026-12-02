@@ -255,7 +255,10 @@ def main(argv: list[str] | None = None) -> int:
         print("backport-batch: invalid --run-id", file=sys.stderr)
         return 2
     refs = [line.strip() for line in args.refs.read_text(encoding="utf-8").splitlines() if line.strip()]
-    scratch = Path(os.environ["CODEX_SL_WORK_ROOT"]) / "batch-scratch"
+    # Batches that share a work root run side by side, and the router writes
+    # a file of a fixed name: each batch routes in a directory of its own, or
+    # two that route at the same moment read each other's answer.
+    scratch = Path(os.environ["CODEX_SL_WORK_ROOT"]) / "batch-scratch" / args.run_id
     scratch.mkdir(parents=True, exist_ok=True)
     counts: dict[str, int] = {}
     for ref in refs:

@@ -163,6 +163,38 @@ class CrashRetry(unittest.TestCase):
         self.assertEqual(self.attempts, [("rust-v0.63.0", 1)])
 
 
+class Scratch(unittest.TestCase):
+    """Batches that share a work root do not share the router's output."""
+
+    def scratch_of(self, run_id: str, root: Path) -> Path:
+        refs = root / "refs.txt"
+        refs.write_text("rust-v0.170.0\n", encoding="utf-8")
+        seen: list[Path] = []
+
+        def build_one(ref, args, scratch):
+            seen.append(scratch)
+            return {}
+
+        environment = {name: str(root) for name in
+                       ("CODEX_SL_UPSTREAM_REPO", "CODEX_SL_WORK_ROOT", "CODEX_SL_TARGET_ROOT", "CARGO_HOME")}
+        with mock.patch.object(batch, "build_one", build_one), \
+                mock.patch.dict(os.environ, environment), contextlib.redirect_stdout(io.StringIO()):
+            status = batch.main([str(refs), "--ledger", str(root / "ledger.tsv"), "--run-id", run_id])
+        self.assertEqual(status, 0)
+        self.assertEqual(len(seen), 1)
+        return seen[0]
+
+    def test_each_batch_routes_in_a_directory_of_its_own(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        first = self.scratch_of("batch9", root)
+        second = self.scratch_of("batch9b", root)
+        self.assertEqual(first, root / "batch-scratch" / "batch9")
+        self.assertEqual(second, root / "batch-scratch" / "batch9b")
+        self.assertTrue(first.is_dir() and second.is_dir())
+
+
 class Ledger(unittest.TestCase):
     def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory()
