@@ -1,0 +1,61 @@
+diff --git a/codex-rs/codex-client/src/lib.rs b/codex-rs/codex-client/src/lib.rs
+--- a/codex-rs/codex-client/src/lib.rs
++++ b/codex-rs/codex-client/src/lib.rs
+@@ -31,6 +31,7 @@ pub use crate::outbound_proxy::ClientRouteClass;
+ pub use crate::outbound_proxy::OutboundProxyConfig;
+ pub use crate::outbound_proxy::RouteFailureClass;
+ pub use crate::outbound_proxy::build_reqwest_client_for_route;
++pub use crate::outbound_proxy::build_rustls_reqwest_client_for_route;
+ pub use crate::request::EncodedJsonBody;
+ pub use crate::request::PreparedRequestBody;
+ pub use crate::request::Request;
+diff --git a/codex-rs/codex-client/src/outbound_proxy.rs b/codex-rs/codex-client/src/outbound_proxy.rs
+--- a/codex-rs/codex-client/src/outbound_proxy.rs
++++ b/codex-rs/codex-client/src/outbound_proxy.rs
+@@ -137,6 +137,25 @@ pub fn build_reqwest_client_for_route(
+     build_reqwest_client_with_custom_ca(builder).map_err(Into::into)
+ }
+ 
++/// Builds a route-aware reqwest client with Rustls for authentication endpoints.
++///
++/// Snow Leopard's system trust and TLS stack predate current identity
++/// endpoints. Rustls keeps proxy routing intact while providing a modern,
++/// memory-safe TLS implementation and current root handling.
++pub fn build_rustls_reqwest_client_for_route(
++    request_url: &str,
++    route_class: ClientRouteClass,
++    config: Option<&OutboundProxyConfig>,
++) -> Result<reqwest::Client, BuildRouteAwareHttpClientError> {
++    codex_utils_rustls_provider::ensure_rustls_crypto_provider();
++    build_reqwest_client_for_route(
++        reqwest::Client::builder().use_rustls_tls(),
++        request_url,
++        route_class,
++        config,
++    )
++}
++
+ fn configure_proxy_for_route(
+     env: &dyn EnvSource,
+     builder: reqwest::ClientBuilder,
+diff --git a/codex-rs/login/src/auth/default_client.rs b/codex-rs/login/src/auth/default_client.rs
+--- a/codex-rs/login/src/auth/default_client.rs
++++ b/codex-rs/login/src/auth/default_client.rs
+@@ -10,6 +10,7 @@ use codex_client::ClientRouteClass;
+ use codex_client::CodexHttpClient;
+ pub use codex_client::CodexRequestBuilder;
+ use codex_client::build_reqwest_client_for_route;
++use codex_client::build_rustls_reqwest_client_for_route;
+ use codex_client::build_reqwest_client_with_custom_ca;
+ use codex_client::with_chatgpt_cloudflare_cookie_store;
+ use codex_terminal_detection::user_agent;
+@@ -248,8 +249,7 @@ pub(crate) fn build_raw_auth_reqwest_client(
+     endpoint: &str,
+     auth_route_config: Option<&AuthRouteConfig>,
+ ) -> Result<reqwest::Client, BuildRouteAwareHttpClientError> {
+-    build_reqwest_client_for_route(
+-        reqwest::Client::builder(),
++    build_rustls_reqwest_client_for_route(
+         endpoint,
+         ClientRouteClass::Auth,
+         auth_route_config.map(AuthRouteConfig::route_config),

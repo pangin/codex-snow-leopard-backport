@@ -42,8 +42,11 @@ class ScriptModes(unittest.TestCase):
     def test_every_stage_and_build_step_of_the_registry_is_executable(self) -> None:
         registry = json.loads(REGISTRY.read_text(encoding="utf-8"))["recipes"]
         steps = sorted({recipe[key] for recipe in registry for key in ("stage_script", "build_script")})
-        # The stage and the build step of the latest and of the older track.
-        self.assertEqual(len(steps), 4)
+        # The stage and the build step of the latest and of the older track,
+        # and the stage step of the older releases whose HTTP client is in
+        # codex-client.
+        self.assertEqual(len(steps), 5)
+        self.assertIn("scripts/stage-older-release-codex-client.sh", steps)
         # run-backport-release.sh executes these, and the verifier, as programs.
         # The steps of the two reviewed family recipes are no longer named by
         # the registry and stay runnable as they were.

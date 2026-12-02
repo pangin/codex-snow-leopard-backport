@@ -1,6 +1,6 @@
 {
   "schema": "codex-snow-leopard-recipe-v1",
-  "recipe_id": "older-slf12-a0de89ac",
+  "recipe_id": "older-slf12-20703341",
   "family_id": "slf-12-10729c42bf04",
   "family_signature_sha256": "10729c42bf04e185ec3f39bd68158bed17e32be331cebd88a7390ea97964cbcc",
   "canary": {
@@ -16,10 +16,6 @@
     "compiler_patch_sha256": "004520c38675abb331031901a2eb3c8934c7ea805c6289195269468079e8b850"
   },
   "release_rust_pins": {
-    "rust-v0.140.0": "1.95.0",
-    "rust-v0.141.0": "1.95.0",
-    "rust-v0.142.0": "1.95.0",
-    "rust-v0.142.1": "1.95.0",
     "rust-v0.142.2": "1.95.0",
     "rust-v0.142.3": "1.95.0",
     "rust-v0.142.4": "1.95.0",
@@ -40,7 +36,8 @@
     "os_info": "3.14.0",
     "v8": "149.2.0",
     "realtime-webrtc": "none",
-    "source": "none"
+    "source": "none",
+    "codex-client-source": "codex-snow-leopard-api-proxy-only-codex-client.patch,codex-snow-leopard-rustls-auth-codex-client.patch,codex-macos-autorelease-pool-codex-client.patch"
   },
   "scripts": [
     {
@@ -78,6 +75,10 @@
     {
       "path": "scripts/stage-older-cross.sh",
       "sha256": "001906361cd6f11faa08c80f9cbe1e52b789df4fdaac3550b399fc7141aa8261"
+    },
+    {
+      "path": "scripts/stage-older-release-codex-client.sh",
+      "sha256": "1eedae1ce0919f7c1af589e263cd1023e13d2b21bd7f07f46ec3ccc46ea0259c"
     },
     {
       "path": "scripts/stage-older-release.sh",
@@ -132,6 +133,18 @@
     {
       "path": "patches/latest/webbrowser/src/macos.rs",
       "sha256": "6861a0010264db6e84144345ef30f0ddcee0ac3bb5d3c94b2784037981e768b2"
+    },
+    {
+      "path": "patches/older/codex-macos-autorelease-pool-codex-client.patch",
+      "sha256": "30cf913ca745edd63288966e6d50fb56f86e4fef8e730f19adc555790b5a138f"
+    },
+    {
+      "path": "patches/older/codex-snow-leopard-api-proxy-only-codex-client.patch",
+      "sha256": "a2d920b947c3463d1c75d36e445f0b133c4a364f96729069f0cc0351113b8e4b"
+    },
+    {
+      "path": "patches/older/codex-snow-leopard-rustls-auth-codex-client.patch",
+      "sha256": "a32f1fee8158d5ab5b216d88f5634068f894a97267b0bf2a60ab9becbed44e4e"
     },
     {
       "path": "patches/older/serial2-ioctl-request-width.patch",

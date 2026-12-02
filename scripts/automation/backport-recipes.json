@@ -157,13 +157,13 @@
       ]
     },
     {
-      "recipe_id": "older-slf12-a0de89ac",
+      "recipe_id": "older-slf12-20703341",
       "family_id": "slf-12-10729c42bf04",
       "family_signature_sha256": "10729c42bf04e185ec3f39bd68158bed17e32be331cebd88a7390ea97964cbcc",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf12-a0de89ac/recipe.json",
-      "recipe_digest": "36c2bbbd3edc3a8bf6967af7009c7fb2ac3ef0518e9678ecdddda838debacf1a",
-      "stage_script": "scripts/stage-older-release.sh",
+      "manifest_path": "scripts/recipes/older-slf12-20703341/recipe.json",
+      "recipe_digest": "1ce93c30f73c38ab060636fd658df12ef52a793f75105d05663b310e4ae7f3f7",
+      "stage_script": "scripts/stage-older-release-codex-client.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
         "mio@1.2.0",
@@ -178,14 +178,38 @@
       ],
       "canary_ref": "rust-v0.142.5",
       "supported_refs": [
-        "rust-v0.140.0",
-        "rust-v0.141.0",
-        "rust-v0.142.0",
-        "rust-v0.142.1",
         "rust-v0.142.2",
         "rust-v0.142.3",
         "rust-v0.142.4",
         "rust-v0.142.5"
+      ]
+    },
+    {
+      "recipe_id": "older-slf12-a1b27320",
+      "family_id": "slf-12-10729c42bf04",
+      "family_signature_sha256": "10729c42bf04e185ec3f39bd68158bed17e32be331cebd88a7390ea97964cbcc",
+      "recipe_kind": "historical",
+      "manifest_path": "scripts/recipes/older-slf12-a1b27320/recipe.json",
+      "recipe_digest": "7ee98f93a5c0b02d5d57030432c51895fefe50adaca5938b4bc16172f44960c1",
+      "stage_script": "scripts/stage-older-release.sh",
+      "build_script": "scripts/build-older-cross.sh",
+      "patched_packages": [
+        "mio@1.2.0",
+        "os_info@3.14.0",
+        "reqwest@0.12.28",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "serial2@0.2.33",
+        "tokio@1.52.3",
+        "v8@149.2.0",
+        "webbrowser@1.0.6"
+      ],
+      "canary_ref": "rust-v0.142.1",
+      "supported_refs": [
+        "rust-v0.140.0",
+        "rust-v0.141.0",
+        "rust-v0.142.0",
+        "rust-v0.142.1"
       ]
     },
     {

@@ -67,14 +67,14 @@ registry names today. Builds made with an earlier version of a recipe stay in
 the ledger as history.
 
 Every final release routes to a recipe.
-<!-- gates:begin -->25 recipes have a physical canary and route their 127 releases as `ready`; the canaries are `rust-v0.4.0`, `rust-v0.10.0`, `rust-v0.11.0`, `rust-v0.21.0`, `rust-v0.23.0`, `rust-v0.41.0`, `rust-v0.44.0`, `rust-v0.63.0`, `rust-v0.77.0`, `rust-v0.87.0`, `rust-v0.94.0`, `rust-v0.98.0`, `rust-v0.143.0`, `rust-v0.144.6`, `rust-v0.145.0`, `rust-v0.146.1`, `rust-v0.147.0`, `rust-v0.148.0`, `rust-v0.155.1`, `rust-v0.157.1`, `rust-v0.163.0`, `rust-v0.165.0`, `rust-v0.166.0`, `rust-v0.170.0` and `rust-v0.172.0`.<!-- gates:end -->
+<!-- gates:begin -->26 recipes have a physical canary and route their 129 releases as `ready`; the canaries are `rust-v0.4.0`, `rust-v0.10.0`, `rust-v0.11.0`, `rust-v0.21.0`, `rust-v0.23.0`, `rust-v0.41.0`, `rust-v0.44.0`, `rust-v0.63.0`, `rust-v0.77.0`, `rust-v0.87.0`, `rust-v0.94.0`, `rust-v0.98.0`, `rust-v0.143.0`, `rust-v0.144.6`, `rust-v0.145.0`, `rust-v0.146.1`, `rust-v0.147.0`, `rust-v0.148.0`, `rust-v0.155.1`, `rust-v0.156.1`, `rust-v0.157.1`, `rust-v0.163.0`, `rust-v0.165.0`, `rust-v0.166.0`, `rust-v0.170.0` and `rust-v0.172.0`.<!-- gates:end -->
 The counts in this section are written by `scripts/automation/status-sentences.py`
 from the tables. The table reads:
 
 | Releases | State |
 | ---: | --- |
-| 42 | 0.149.0 to 0.172.0, latest track. `rust-v0.172.0` is built with every client on Rustls, passed every device check and is installed on the Mac. <!-- latest-progress:begin -->Built with the current recipes: 13 of 42 (0.155.1, 0.157.1, 0.163.0, 0.165.0 to 0.166.0, 0.167.1 to 0.172.0), all of them run on the Mac.<!-- latest-progress:end --> Every recipe of the track changed on 2026-12-01 with the fixes for the three faults the first device run of 0.172.0 found, and again on 2026-12-02 with Rustls for every client and the `os_info` change; the builds made before are history. The batch builds the track again, newest first. `rust-v0.155.1` also has the earlier binary that was the Mac's default until 2026-12-01 |
-| 145 | 0.2.0 to 0.148.0, older track, 26 recipes. All stage against their own commits and one release of every layout type-checks (below). <!-- older-progress:begin -->Built: 27 of 145 (0.4.0, 0.10.0 to 0.11.0, 0.21.0, 0.23.0, 0.41.0, 0.44.0, 0.63.0, 0.77.0, 0.86.0 to 0.87.0, 0.89.0 to 0.98.0, 0.143.0, 0.144.6 to 0.145.0, 0.146.1 to 0.148.0), all of them run on the Mac. 1 did not build (0.142.5): `rust-release-status.tsv` has the step and the first error.<!-- older-progress:end --> A release counts as run on the Mac when its binary passed the device checks that apply to it, the request to the API among them. From 0.42 the builds start their clients with the Rustls the release compiles in; before 0.42 the kit turns Rustls on in the local `reqwest` and a client trusts the Mac's own trust settings (README, "What the kit changes"). Every recipe of the track changed with that on 2026-12-02, and the builds made before are history. `rust-v0.11.0` is built by this track like its neighbours; the reviewed recipe that first built it is history as well |
+| 42 | 0.149.0 to 0.172.0, latest track. `rust-v0.172.0` is built with every client on Rustls, passed every device check and is installed on the Mac. <!-- latest-progress:begin -->Built with the current recipes: 14 of 42 (0.155.1, 0.156.1, 0.157.1, 0.163.0, 0.165.0 to 0.166.0, 0.167.1 to 0.172.0), all of them run on the Mac.<!-- latest-progress:end --> Every recipe of the track changed on 2026-12-01 with the fixes for the three faults the first device run of 0.172.0 found, and again on 2026-12-02 with Rustls for every client and the `os_info` change; the builds made before are history. The batch builds the track again, newest first. `rust-v0.155.1` also has the earlier binary that was the Mac's default until 2026-12-01 |
+| 145 | 0.2.0 to 0.148.0, older track, 27 recipes. All stage against their own commits and one release of every layout type-checks (below). <!-- older-progress:begin -->Built: 27 of 145 (0.4.0, 0.10.0 to 0.11.0, 0.21.0, 0.23.0, 0.41.0, 0.44.0, 0.63.0, 0.77.0, 0.86.0 to 0.87.0, 0.89.0 to 0.98.0, 0.143.0, 0.144.6 to 0.145.0, 0.146.1 to 0.148.0), all of them run on the Mac.<!-- older-progress:end --> A release counts as run on the Mac when its binary passed the device checks that apply to it, the request to the API among them. From 0.42 the builds start their clients with the Rustls the release compiles in; before 0.42 the kit turns Rustls on in the local `reqwest` and a client trusts the Mac's own trust settings (README, "What the kit changes"). Every recipe of the track changed with that on 2026-12-02, and the builds made before are history. `rust-v0.11.0` is built by this track like its neighbours; the reviewed recipe that first built it is history as well |
 
 What the older track has been checked with, each for i686-apple-darwin with
 the patched Rust 1.95. A type-check (`build-older-cross.sh --check`) compiles
@@ -92,7 +92,7 @@ every crate of the CLI without generating code or linking:
 | `rust-v0.116.0` | `aws-lc-sys` 0.37, voice input | type-checks |
 | `rust-v0.117.0` | first V8 layout | type-checks |
 | `rust-v0.119.0`, `rust-v0.130.0`, `rust-v0.139.0` | V8, voice input and WebRTC together: first, middle and last release that links WebRTC | type-check |
-| `rust-v0.142.5` | last V8 layout before the proxy source | type-checks |
+| `rust-v0.142.5` | V8 layout with the proxy source still in `codex-client` (0.142.2 to 0.142.5) | type-checks; its first build stopped at the link (below) |
 | `rust-v0.143.0`, `0.144.0`, `0.145.0` | proxy factory builds the clients (two auth layouts) | type-check |
 | `rust-v0.146.1` | V8 stand-in, proxy source, client builder without a Rustls switch | type-checks; builds (252,596,040 bytes, SHA-256 `f2e4c2d799c297ffd4732452e35709f33f5179f9a09667e77b9ad6f73947b4b6`); static verification passes. A trial build outside the batch, made before the last change to the staging script |
 | `rust-v0.148.0` | proxy source without V8 in the CLI | type-checks |
@@ -100,7 +100,9 @@ every crate of the CLI without generating code or linking:
 The first checks of 0.116, 0.117, 0.130 and the first link of 0.146.1 each
 stopped at one more thing 10.6 lacks; those are the patches for `aws-lc-sys`,
 `coreaudio-sys`, `mach2`, `cpal`, WebRTC and `SecTrustSetOCSPResponse`
-described in the README.
+described in the README. The first link of 0.142.5 (2026-12-02) stopped at two
+CFNetwork constants of OS X 10.7 that its proxy source in `codex-client` reads;
+those four releases are staged by `scripts/stage-older-release-codex-client.sh`.
 
 "Verification" in that table is `physical` only for the exact binary that ran
 on the Mac, `static` for a binary that passed the verifier here, and `none`

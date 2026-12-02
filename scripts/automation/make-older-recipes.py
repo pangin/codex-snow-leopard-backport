@@ -46,6 +46,13 @@ SCRIPTS = (
 )
 # scripts/memory-governor.py is deliberately not listed; see make-latest-recipes.py.
 STAGE_SCRIPT = "scripts/stage-older-release.sh"
+# Releases that keep their HTTP client in codex-client (from 0.142.x until
+# 0.143 moved it to http-client) are staged by a script of their own, which
+# makes for that crate the changes stage-older-cross.sh makes for http-client
+# (see its header). Their selection names those patches under this key; the
+# script and the patches belong to their recipes and to no other.
+CODEX_CLIENT_SOURCE = "codex-client-source"
+CODEX_CLIENT_STAGE_SCRIPT = "scripts/stage-older-release-codex-client.sh"
 BUILD_SCRIPT = "scripts/build-older-cross.sh"
 # What every release of the track is staged and built with.
 PATCH_FILES = (
@@ -162,7 +169,11 @@ def inputs(root: Path, selection: dict[str, str]) -> tuple[list[dict[str, str]],
     for rule in sorted(RULE_SCRIPTS):
         if selection.get(rule, "none") != "none":
             scripts += RULE_SCRIPTS[rule]
-    for name in selection.get("source", "none").split(","):
+    names = selection.get("source", "none").split(",")
+    if selection.get(CODEX_CLIENT_SOURCE, "none") != "none":
+        scripts.append(CODEX_CLIENT_STAGE_SCRIPT)
+        names += selection[CODEX_CLIENT_SOURCE].split(",")
+    for name in names:
         if name == "none":
             continue
         found = [f"{directory}/{name}" for directory in SOURCE_PATCH_DIRECTORIES
@@ -171,6 +182,13 @@ def inputs(root: Path, selection: dict[str, str]) -> tuple[list[dict[str, str]],
             raise RecipeError(f"source patch {name!r} is in {len(found)} patch directories")
         patches += found
     return hashed(root, scripts), hashed(root, patches)
+
+
+def stage_script(selection: dict[str, str]) -> str:
+    """The script the releases of one selection are staged with."""
+    if selection.get(CODEX_CLIENT_SOURCE, "none") != "none":
+        return CODEX_CLIENT_STAGE_SCRIPT
+    return STAGE_SCRIPT
 
 
 def build(args: argparse.Namespace) -> tuple[list[dict[str, object]], list[str]]:
@@ -263,7 +281,7 @@ def build(args: argparse.Namespace) -> tuple[list[dict[str, object]], list[str]]
                     "recipe_kind": "historical",
                     "manifest_path": manifest_path,
                     "recipe_digest": "",
-                    "stage_script": STAGE_SCRIPT,
+                    "stage_script": stage_script(chosen),
                     "build_script": BUILD_SCRIPT,
                     "patched_packages": package_list.split(","),
                     "canary_ref": canary["ref"],

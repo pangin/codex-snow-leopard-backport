@@ -2,8 +2,10 @@
 # Survey which releases the older-track recipe can stage as it stands.
 #
 # For every ref on stdin (one per line) this asks the real
-# `stage-older-cross.sh --print-selection` what the release would be staged
-# with, and records the answer or the refusal together with the release's
+# `stage-older-release-codex-client.sh --print-selection` what the release
+# would be staged with: the answer of `stage-older-cross.sh --print-selection`
+# and, for a release that keeps its HTTP client in codex-client, the patches
+# that crate takes besides. It records the answer or the refusal with the release's
 # Rust pin and the locked versions of the crates the recipe replaces. It only
 # reads commits: nothing is checked out, downloaded or built.
 #
@@ -56,7 +58,7 @@ while IFS= read -r ref; do
     detail=
     selection=
     if ! selection=$(CODEX_TAG="$ref" CODEX_COMMIT="$commit" \
-            bash "$script_root/scripts/stage-older-cross.sh" --print-selection "$repo" \
+            bash "$script_root/scripts/stage-older-release-codex-client.sh" --print-selection "$repo" \
             2> "$scratch/stage.log" | tr '\n' ';'); then
         status=failed
         selection=

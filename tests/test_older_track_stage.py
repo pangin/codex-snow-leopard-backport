@@ -17,6 +17,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 STAGE = ROOT / "scripts" / "stage-older-cross.sh"
+CODEX_CLIENT_STAGE = ROOT / "scripts" / "stage-older-release-codex-client.sh"
 SURVEY = ROOT / "scripts" / "survey-older-stageability.sh"
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 CRATE_PATCHES = {
@@ -680,6 +681,97 @@ class OlderTrackStage(unittest.TestCase):
             selection.stdout.split()[-1],
             "source=" + ",".join(patch.name for patch in self.PROXY_ERA[:3]),
         )
+
+    CODEX_CLIENT = (
+        ROOT / "patches/older/codex-snow-leopard-api-proxy-only-codex-client.patch",
+        ROOT / "patches/older/codex-snow-leopard-rustls-auth-codex-client.patch",
+        ROOT / "patches/older/codex-macos-autorelease-pool-codex-client.patch",
+    )
+
+    def stage_codex_client(self, commit: str, *arguments: str, kit: Path = ROOT,
+                           ) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [self.bash, (kit / CODEX_CLIENT_STAGE.relative_to(ROOT)).as_posix(), *arguments,
+             self.checkout.as_posix()],
+            env=os.environ | {
+                "CODEX_TAG": "rust-v0.142.5", "CODEX_COMMIT": commit,
+                "CARGO_HOME": self.cargo_home.as_posix(),
+                "PATH": self.shims.as_posix() + os.pathsep + os.environ["PATH"],
+            },
+            capture_output=True, text=True, check=False, timeout=120,
+        )
+
+    def codex_client_sources(self) -> dict[str, str]:
+        """The sources of a release like 0.142.5: the 0.143 code, in codex-client."""
+        return {name[len("codex-rs/"):]: text for name, text in preimage(*self.CODEX_CLIENT).items()}
+
+    def test_a_release_that_keeps_its_client_in_codex_client_gets_the_changes_there(self) -> None:
+        commit = self.release(self.FULL, extra=self.codex_client_sources())
+        plain = self.stage(commit, "--print-selection")
+        self.assertEqual(plain.returncode, 0, plain.stderr)
+        # stage-older-cross.sh looks for the code in http-client only.
+        self.assertEqual(plain.stdout.split()[-1], "source=none")
+        selection = self.stage_codex_client(commit, "--print-selection")
+        self.assertEqual(selection.returncode, 0, selection.stderr)
+        self.assertEqual(
+            selection.stdout,
+            plain.stdout + "codex-client-source="
+            + ",".join(patch.name for patch in self.CODEX_CLIENT) + "\n",
+        )
+
+        # Staged with a copy of the kit whose stage-older-release.sh does only
+        # what stage-older-cross.sh does: the downloads need a real builder.
+        kit = self.root / "kit"
+        (kit / "scripts").mkdir(parents=True)
+        shutil.copy2(CODEX_CLIENT_STAGE, kit / "scripts")
+        for name in ("stage-older-cross.sh", "stage-older-release.sh"):
+            (kit / "scripts" / name).write_text(
+                f'#!/usr/bin/env bash\nexec bash "{STAGE.as_posix()}" "$@"\n',
+                encoding="utf-8", newline="\n",
+            )
+        for patch in self.CODEX_CLIENT:
+            target = kit / patch.relative_to(ROOT)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(patch, target)
+        result = self.stage_codex_client(commit, kit=kit)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("staged Snow Leopard patches in", result.stdout)
+        self.assertIn("made the codex-client changes for Mac OS X 10.6", result.stdout)
+        rs = self.checkout / "codex-rs"
+        proxy = (rs / "codex-client/src/outbound_proxy/macos.rs").read_text(encoding="utf-8")
+        # The two symbols Mac OS X 10.6 lacks are no longer declared for it.
+        for symbol in ("kCFProxyAutoConfigurationJavaScriptKey", "kCFProxyTypeAutoConfigurationJavaScript"):
+            self.assertIn(f'#[cfg(not(target_arch = "x86"))]\n    static {symbol}: CFStringRef;', proxy)
+        self.assertTrue((rs / "codex-client/src/macos_autorelease.rs").is_file())
+        # Rustls is asked for only after its crypto provider is installed.
+        factory = (rs / "codex-client/src/outbound_proxy.rs").read_text(encoding="utf-8")
+        self.assertLess(factory.index("ensure_rustls_crypto_provider();"), factory.index(".use_rustls_tls()"))
+        self.assertIn("build_rustls_", (rs / "login/src/auth/default_client.rs").read_text(encoding="utf-8"))
+
+    def test_any_other_release_is_answered_as_stage_older_cross_answers_and_not_staged(self) -> None:
+        for label, extra in (("no proxy code", {}), ("proxy code in http-client", self.proxy_era_sources())):
+            with self.subTest(label):
+                commit = self.release(self.FULL, extra=extra)
+                plain = self.stage(commit, "--print-selection")
+                self.assertEqual(plain.returncode, 0, plain.stderr)
+                selection = self.stage_codex_client(commit, "--print-selection")
+                self.assertEqual((selection.returncode, selection.stdout), (0, plain.stdout))
+                refused = self.stage_codex_client(commit)
+                self.assertEqual(refused.returncode, 1)
+                self.assertIn("does not keep its HTTP client in codex-client", refused.stderr)
+
+    def test_refuses_a_codex_client_source_its_patches_do_not_fit(self) -> None:
+        sources = self.codex_client_sources()
+        sources["codex-client/src/outbound_proxy/macos.rs"] = "// rewritten upstream\n"
+        commit = self.release(self.FULL, extra=sources)
+        for arguments in (("--print-selection",), ()):
+            result = self.stage_codex_client(commit, *arguments)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(
+                "codex-snow-leopard-api-proxy-only-codex-client.patch does not fit the sources of rust-v0.142.5",
+                result.stderr,
+            )
+        self.assertFalse((self.checkout / "codex-rs/patches").exists())
 
     def test_refuses_a_proxy_source_its_patches_do_not_fit(self) -> None:
         sources = self.proxy_era_sources()

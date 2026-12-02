@@ -1,0 +1,118 @@
+diff --git a/codex-rs/codex-client/src/lib.rs b/codex-rs/codex-client/src/lib.rs
+--- a/codex-rs/codex-client/src/lib.rs
++++ b/codex-rs/codex-client/src/lib.rs
+@@ -4,4 +4,5 @@
+ mod default_client;
+ mod error;
++mod macos_autorelease;
+ mod outbound_proxy;
+ mod request;
+diff --git a/codex-rs/codex-client/src/macos_autorelease.rs b/codex-rs/codex-client/src/macos_autorelease.rs
+new file mode 100644
+--- /dev/null
++++ b/codex-rs/codex-client/src/macos_autorelease.rs
+@@ -0,0 +1,40 @@
++//! Call-scoped Objective-C autorelease pools for macOS framework entry points.
++
++#[cfg(target_os = "macos")]
++use std::ffi::c_void;
++
++#[cfg(target_os = "macos")]
++#[link(name = "objc")]
++unsafe extern "C" {
++    #[link_name = "objc_autoreleasePoolPush"]
++    fn autorelease_pool_push() -> *mut c_void;
++    #[link_name = "objc_autoreleasePoolPop"]
++    fn autorelease_pool_pop(context: *mut c_void);
++}
++
++#[cfg(target_os = "macos")]
++struct AutoreleasePool(*mut c_void);
++
++#[cfg(target_os = "macos")]
++impl AutoreleasePool {
++    fn new() -> Self {
++        // SAFETY: the matching pop is guaranteed by Drop on this thread.
++        Self(unsafe { autorelease_pool_push() })
++    }
++}
++
++#[cfg(target_os = "macos")]
++impl Drop for AutoreleasePool {
++    fn drop(&mut self) {
++        if !self.0.is_null() {
++            // SAFETY: this is the token returned by the matching push above.
++            unsafe { autorelease_pool_pop(self.0) };
++        }
++    }
++}
++
++pub(crate) fn with_autorelease_pool<T>(f: impl FnOnce() -> T) -> T {
++    #[cfg(target_os = "macos")]
++    let _pool = AutoreleasePool::new();
++    f()
++}
+diff --git a/codex-rs/codex-client/src/outbound_proxy/macos.rs b/codex-rs/codex-client/src/outbound_proxy/macos.rs
+--- a/codex-rs/codex-client/src/outbound_proxy/macos.rs
++++ b/codex-rs/codex-client/src/outbound_proxy/macos.rs
+@@ -5,5 +5,6 @@ use std::ptr;
+ use std::time::Duration;
+ use std::time::Instant;
+ 
++use crate::macos_autorelease::with_autorelease_pool;
+ use super::RequestOrigin;
+ use super::RouteFailureClass;
+@@ -77,6 +78,13 @@ unsafe extern "C" {
+ }
+ 
+ pub(super) fn resolve(request_url: &str, origin: &RequestOrigin) -> SystemProxyDecision {
++    with_autorelease_pool(|| resolve_inner(request_url, origin))
++}
++
++fn resolve_inner(
++    request_url: &str,
++    origin: &RequestOrigin,
++) -> SystemProxyDecision {
+     let Some(target_url) = cf_url(request_url) else {
+         return SystemProxyDecision::Unavailable {
+             failure: RouteFailureClass::InvalidProxyConfig,
+diff --git a/codex-rs/codex-client/src/custom_ca.rs b/codex-rs/codex-client/src/custom_ca.rs
+--- a/codex-rs/codex-client/src/custom_ca.rs
++++ b/codex-rs/codex-client/src/custom_ca.rs
+@@ -47,5 +47,6 @@ use std::path::PathBuf;
+ use std::sync::Arc;
+ 
++use crate::macos_autorelease::with_autorelease_pool;
+ use codex_utils_rustls_provider::ensure_rustls_crypto_provider;
+ use rustls::ClientConfig;
+ use rustls::RootCertStore;
+@@ -294,5 +295,11 @@ fn build_rustls_client_config(
+ }
+ 
++pub(crate) fn build_reqwest_client_in_autorelease_pool(
++    builder: reqwest::ClientBuilder,
++) -> Result<reqwest::Client, reqwest::Error> {
++    with_autorelease_pool(|| builder.build())
++}
++
+ /// Builds a reqwest client using an injected environment source and reqwest builder.
+ ///
+ /// This exists so tests can exercise precedence behavior deterministically without mutating the
+@@ -329,7 +336,7 @@ fn build_reqwest_client_with_env(
+             };
+             builder = builder.add_root_certificate(certificate);
+         }
+-        return match builder.build() {
++        return match build_reqwest_client_in_autorelease_pool(builder) {
+             Ok(client) => Ok(client),
+             Err(source) => {
+                 warn!(
+@@ -353,7 +360,7 @@ fn build_reqwest_client_with_env(
+         "using system root certificates because no CA override environment variable was selected"
+     );
+ 
+-    match builder.build() {
++    match build_reqwest_client_in_autorelease_pool(builder) {
+         Ok(client) => Ok(client),
+         Err(source) => {
+             warn!(

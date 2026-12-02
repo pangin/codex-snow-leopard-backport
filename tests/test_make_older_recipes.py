@@ -310,6 +310,47 @@ class MakeOlderRecipes(unittest.TestCase):
         self.assertEqual(missing.returncode, 1)
         self.assertIn("source patch 'no-such.patch' is in 0 patch directories", missing.stderr)
 
+    def test_a_release_that_keeps_its_client_in_codex_client_has_a_stage_script_of_its_own(self) -> None:
+        # 0.142.x: the survey names, besides, the patches codex-client takes.
+        (self.repo / maker.CODEX_CLIENT_STAGE_SCRIPT).write_text("codex-client stage\n", encoding="utf-8")
+        (self.repo / "patches/older/proxy-codex-client.patch").write_text("proxy\n", encoding="utf-8")
+        with self.layouts.open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream, delimiter="\t"))
+        header = tuple(rows[0])
+        newest = next(row for row in rows if row["ref"] == "rust-v0.117.0")
+        newest["selection"] += ";codex-client-source=proxy-codex-client.patch,auth.patch"
+        self.write_tsv(self.layouts, header, [tuple(row[name] for name in header) for row in rows])
+        result = self.run_tool()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        stages = {r["canary_ref"]: r["stage_script"] for r in self.older()}
+        self.assertEqual(stages.pop("rust-v0.117.0"), maker.CODEX_CLIENT_STAGE_SCRIPT)
+        self.assertEqual(set(stages.values()), {maker.STAGE_SCRIPT})
+        recipe = next(r for r in self.older() if r["canary_ref"] == "rust-v0.117.0")
+        manifest = json.loads((self.repo / str(recipe["manifest_path"])).read_text(encoding="utf-8"))
+        self.assertIn(maker.CODEX_CLIENT_STAGE_SCRIPT, {item["path"] for item in manifest["scripts"]})
+        self.assertLessEqual({"patches/older/proxy-codex-client.patch", "patches/latest/auth.patch"},
+                             {item["path"] for item in manifest["patches"]})
+        # The monitor runs that script for the release.
+        routes = {
+            route["ref"]: route
+            for route in router.route(
+                argparse.Namespace(
+                    classification=self.classification, families=self.families,
+                    recipes=self.repo / "scripts/automation/backport-recipes.json",
+                    gates=self.repo / "scripts/automation/canary-gates.json",
+                    repo_root=self.repo, output=self.repo / "unused.json",
+                )
+            )["routes"]
+        }
+        self.assertEqual(routes["rust-v0.117.0"]["stage_script"], maker.CODEX_CLIENT_STAGE_SCRIPT)
+        self.assertEqual(routes["rust-v0.116.0"]["stage_script"], maker.STAGE_SCRIPT)
+        # The script belongs to that recipe alone.
+        before = {r["canary_ref"]: r["recipe_id"] for r in self.older()}
+        (self.repo / maker.CODEX_CLIENT_STAGE_SCRIPT).write_text("changed\n", encoding="utf-8")
+        self.assertEqual(self.run_tool().returncode, 0)
+        after = {r["canary_ref"]: r["recipe_id"] for r in self.older()}
+        self.assertEqual(sorted(ref for ref in before if before[ref] != after[ref]), ["rust-v0.117.0"])
+
     def test_the_monitor_routes_with_the_generated_registry(self) -> None:
         self.assertEqual(self.run_tool().returncode, 0)
         routes = {
