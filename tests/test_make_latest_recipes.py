@@ -149,6 +149,56 @@ class MakeLatestRecipes(unittest.TestCase):
         self.assertEqual(newest["patch_selection"]["verification"], "i686-patch")
         self.assertEqual(newest["canary"]["commit"], oid("rust-v0.172.0", "commit"))
 
+    def test_the_next_track_leaves_the_earlier_recipes_as_they_were(self) -> None:
+        self.assertEqual(self.run_tool().returncode, 0)
+        before = {r["recipe_id"]: r for r in self.registry()[1:]}
+        for raw in (*maker.NEXT_SCRIPTS, "patches/latest-next/libc.patch"):
+            path = self.repo / raw
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"contents of {raw}\n", encoding="utf-8")
+        next_layouts = self.repo / "next-layouts.tsv"
+        self.write_tsv(
+            next_layouts,
+            ("ref", "commit", "rust_pin", "ring", "security_framework", "mio", "tokio",
+             "serial2", "webbrowser", "os_info", "selection", "stage_source", "detail"),
+            [("rust-v0.173.0", oid("rust-v0.173.0", "commit"), "1.99.1", "0.17.14",
+              "2.11.1,3.5.1", "1.2.4", "1.52.3", "0.2.33", "1.2.4", "3.14.0",
+              NEWEST + ";libc_patch=libc.patch", "ok", "")],
+        )
+        result = self.run_tool("--next-layouts", str(next_layouts))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        latest = self.registry()[1:]
+        newest = latest[0]
+        self.assertEqual(newest["canary_ref"], "rust-v0.173.0")
+        self.assertEqual(newest["stage_script"], maker.NEXT_STAGE_SCRIPT)
+        self.assertTrue(newest["follows_family"])
+        manifest = json.loads((self.repo / str(newest["manifest_path"])).read_text(encoding="utf-8"))
+        self.assertIn("patches/latest-next/libc.patch", [p["path"] for p in manifest["patches"]])
+        self.assertIn(maker.NEXT_STAGE_SCRIPT, [s["path"] for s in manifest["scripts"]])
+        # The earlier recipes keep their identifiers, manifests and stage step;
+        # only the newest of the family now follows it.
+        after = {r["recipe_id"]: r for r in latest[1:]}
+        self.assertEqual(sorted(after), sorted(before))
+        for recipe_id, recipe in after.items():
+            expected = dict(before[recipe_id])
+            if expected["canary_ref"] == "rust-v0.172.0":
+                expected["follows_family"] = False
+            self.assertEqual(recipe, expected)
+            manifest = json.loads((self.repo / str(recipe["manifest_path"])).read_text(encoding="utf-8"))
+            self.assertNotIn(maker.NEXT_STAGE_SCRIPT, [s["path"] for s in manifest["scripts"]])
+        # A release surveyed for both tracks has no single recipe.
+        self.write_tsv(
+            next_layouts,
+            ("ref", "commit", "rust_pin", "ring", "security_framework", "mio", "tokio",
+             "serial2", "webbrowser", "os_info", "selection", "stage_source", "detail"),
+            [("rust-v0.172.0", oid("rust-v0.172.0", "commit"), "1.99.1", "0.17.14",
+              "2.11.1,3.5.1", "1.2.4", "1.52.3", "0.2.33", "1.2.4", "3.14.0",
+              NEWEST, "ok", "")],
+        )
+        result = self.run_tool("--next-layouts", str(next_layouts), "--check")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("surveyed for more than one recipe", result.stderr)
+
     def test_the_monitor_routes_with_the_generated_registry(self) -> None:
         self.assertEqual(self.run_tool().returncode, 0)
         # The historical placeholder is not a complete recipe; route the rest.

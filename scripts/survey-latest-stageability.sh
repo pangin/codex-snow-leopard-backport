@@ -8,6 +8,9 @@
 #
 #   survey-latest-stageability.sh UPSTREAM_REPO OUTPUT.tsv < refs.txt
 #
+# CODEX_SL_SURVEY_STAGE_SCRIPT names another stage script of this kit to
+# survey with, such as scripts/stage-latest-cross-next.sh.
+#
 # UPSTREAM_REPO may be a blobless partial clone; missing blobs are fetched
 # from its promisor remote on demand.
 set -euo pipefail
@@ -20,6 +23,7 @@ fi
 repo=$(cd -- "$1" && pwd -P)
 output=$2
 script_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+stage_script="$script_root/${CODEX_SL_SURVEY_STAGE_SCRIPT:-scripts/stage-latest-cross.sh}"
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/codex-sl-survey.XXXXXX")
 trap 'git -C "$repo" worktree prune >/dev/null 2>&1 || true; rm -rf -- "$scratch"' EXIT
 
@@ -59,12 +63,12 @@ while IFS= read -r ref; do
         status=checkout_failed
         detail=$(tail -n 1 "$scratch/checkout.log")
     elif ! selection=$(CODEX_TAG="$ref" CODEX_COMMIT="$commit" \
-            bash "$script_root/scripts/stage-latest-cross.sh" --print-patch-selection "$worktree" \
+            bash "$stage_script" --print-patch-selection "$worktree" \
             2> "$scratch/stage.log" | tr '\n' ';'); then
         status=failed
         detail=$(grep -v '^$' "$scratch/stage.log" | tail -n 1)
     elif ! CODEX_TAG="$ref" CODEX_COMMIT="$commit" \
-            bash "$script_root/scripts/stage-latest-cross.sh" --source-only "$worktree" \
+            bash "$stage_script" --source-only "$worktree" \
             > "$scratch/stage.log" 2>&1; then
         status=failed
         detail=$(grep -v '^$' "$scratch/stage.log" | tail -n 1)

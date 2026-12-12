@@ -53,6 +53,16 @@ PATCH_FILES = (
     "patches/security-framework/src/secure_transport.rs",
 )
 PATCH_TREE = "patches/latest"
+# Releases from 0.173 stage with copies of the two stage scripts that also
+# know the patches under patches/latest-next. The copies and that tree are
+# pinned only by the recipes of those releases, so the recipes made before
+# them keep their inputs and their canaries.
+NEXT_SCRIPTS = (
+    "scripts/stage-latest-cross-next.sh",
+    "scripts/stage-latest-release-next.sh",
+)
+NEXT_STAGE_SCRIPT = "scripts/stage-latest-release-next.sh"
+NEXT_PATCH_TREE = "patches/latest-next"
 # The patched compilers this track can use: the upstream commit each was
 # built from and the patch that was applied to it.
 TOOLCHAINS = {
@@ -100,26 +110,43 @@ def hashed(root: Path, paths: list[str]) -> list[dict[str, str]]:
     return entries
 
 
+def tree(root: Path, raw: str) -> list[str]:
+    return [
+        path.relative_to(root).as_posix()
+        for path in sorted((root / raw).rglob("*"))
+        if path.is_file()
+    ]
+
+
 def build(args: argparse.Namespace) -> list[dict[str, object]]:
     root = args.repo_root.resolve(strict=True)
     families = {
         row["family_signature_sha256"]: row["family_id"] for row in read_tsv(args.families)
     }
     classified = {row["ref"]: row for row in read_tsv(args.classification)}
-    scripts = hashed(root, list(SCRIPTS))
-    patches = hashed(
-        root,
-        list(PATCH_FILES)
-        + [
-            path.relative_to(root).as_posix()
-            for path in sorted((root / PATCH_TREE).rglob("*"))
-            if path.is_file()
-        ],
-    )
+    inputs = {
+        "latest": (
+            hashed(root, list(SCRIPTS)),
+            hashed(root, list(PATCH_FILES) + tree(root, PATCH_TREE)),
+            STAGE_SCRIPT,
+        ),
+    }
+    surveyed = [("latest", row) for row in read_tsv(args.layouts)]
+    if args.next_layouts is not None:
+        surveyed += [("next", row) for row in read_tsv(args.next_layouts)]
+        inputs["next"] = (
+            hashed(root, list(SCRIPTS) + list(NEXT_SCRIPTS)),
+            hashed(root, list(PATCH_FILES) + tree(root, PATCH_TREE) + tree(root, NEXT_PATCH_TREE)),
+            NEXT_STAGE_SCRIPT,
+        )
+    seen: set[str] = set()
 
     groups: dict[tuple[str, ...], list[dict[str, str]]] = {}
-    for row in read_tsv(args.layouts):
+    for track, row in surveyed:
         ref = row["ref"]
+        if ref in seen:
+            raise RecipeError(f"{ref} was surveyed for more than one recipe")
+        seen.add(ref)
         if row["stage_source"] != "ok":
             raise RecipeError(f"{ref} did not stage: {row['detail']}")
         release = classified.get(ref)
@@ -146,7 +173,7 @@ def build(args: argparse.Namespace) -> list[dict[str, object]]:
         if any("," in value or not value for value in locked.values()):
             raise RecipeError(f"{ref}: a replaced crate is locked at no or several versions")
         packages = ",".join(f"{name}@{locked[name]}" for name in LOCAL_CRATES)
-        key = (signature, row["rust_pin"], packages, row["selection"])
+        key = (signature, row["rust_pin"], packages, row["selection"], track)
         groups.setdefault(key, []).append(row)
 
     newest_in_family: dict[str, tuple[int, int, int]] = {}
@@ -155,7 +182,8 @@ def build(args: argparse.Namespace) -> list[dict[str, object]]:
         newest_in_family[signature] = max(newest, newest_in_family.get(signature, newest))
 
     entries: list[dict[str, object]] = []
-    for (signature, pin, packages, selection), rows in groups.items():
+    for (signature, pin, packages, selection, track), rows in groups.items():
+        scripts, patches, stage_script = inputs[track]
         rows.sort(key=lambda row: version(row["ref"]))
         canary = rows[-1]
         canary_release = classified[canary["ref"]]
@@ -202,7 +230,7 @@ def build(args: argparse.Namespace) -> list[dict[str, object]]:
                     "recipe_kind": "latest",
                     "manifest_path": manifest_path,
                     "recipe_digest": "",
-                    "stage_script": STAGE_SCRIPT,
+                    "stage_script": stage_script,
                     "build_script": BUILD_SCRIPT,
                     "patched_packages": packages.split(","),
                     "canary_ref": canary["ref"],
@@ -257,6 +285,9 @@ def write(args: argparse.Namespace, generated: list[dict[str, object]]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--layouts", required=True, type=Path, help="survey TSV")
+    parser.add_argument(
+        "--next-layouts", type=Path, help="survey TSV of the releases staged by the next-track scripts"
+    )
     parser.add_argument("--classification", required=True, type=Path)
     parser.add_argument("--families", required=True, type=Path)
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[2])

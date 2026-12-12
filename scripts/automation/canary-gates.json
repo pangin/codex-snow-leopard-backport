@@ -463,6 +463,27 @@
       "tag_object": "b8562c11613a2e89ccc1c2e19e90815850bc8fca"
     },
     {
+      "binary_sha256": "9d97d298bedba85bc52e60afce807131d2186f36d794176b114aece02f71bd71",
+      "canary_ref": "rust-v0.132.0",
+      "commit": "13595c36e218fcbd13df118eeadf00d4eb0e6d31",
+      "family_id": "slf-11-ecc68557868e",
+      "family_signature_sha256": "ecc68557868e4adc1ca392d0ad82674ed05df2b9d7928c73cdf407a28d1f1ad1",
+      "gate_digest": "858ff4161902b446a72186cbd556390c8178e2a05f16ac9fff49394fe0e5c1b8",
+      "recipe_digest": "82b9d6c467fc2c3c6511a0bbe6bccfbba36f3fcc37a2c77992930975994840c7",
+      "recipe_id": "older-slf11-6730e251",
+      "runtime_evidence_sha256": "6423823bedfc422f2bf427fd2ae35fee2f227ab01a42a42c6bba6848d75ad8c3",
+      "runtime_host": {
+        "architecture": "i386",
+        "authenticated": true,
+        "machine_id": "00000000-0000-1000-8000-0016CB91E972",
+        "os_build": "10K549",
+        "os_version": "10.6.8",
+        "physical": true
+      },
+      "status": "ready",
+      "tag_object": "86cc0b9163fc0c50f2af0da9fe2b1a4a841436fd"
+    },
+    {
       "binary_sha256": "6eef335a128a947030cdb6cea040cb8ba68cb32f963fbe80704f357dec2a2f4b",
       "canary_ref": "rust-v0.142.5",
       "commit": "26de83050b20f7e0ee211b9739e52ae00ce8032a",
@@ -482,6 +503,27 @@
       },
       "status": "ready",
       "tag_object": "1b30ea33f13533474db7c3ad6313ef280769e432"
+    },
+    {
+      "binary_sha256": "971d6a2d359a20144e481fc5f6a0af8ecb17504c4e27b0b2cefe300d996e6220",
+      "canary_ref": "rust-v0.139.0",
+      "commit": "a7dff904308535e965aee87680c1fc5ef1d19eec",
+      "family_id": "slf-12-10729c42bf04",
+      "family_signature_sha256": "10729c42bf04e185ec3f39bd68158bed17e32be331cebd88a7390ea97964cbcc",
+      "gate_digest": "c11214636e79b1efbd8eda799fe478b21dfef3d04bb2e293d148f9ce020f9ddf",
+      "recipe_digest": "ef1d5ae7482a842c9af18d5a8a2a7c088b4e67b0ed3d262639b03134b31ad313",
+      "recipe_id": "older-slf12-4771363b",
+      "runtime_evidence_sha256": "f37909579af3fe2c55dfb365d84087048f954d14246ac08d8dddb1d1c28cda14",
+      "runtime_host": {
+        "architecture": "i386",
+        "authenticated": true,
+        "machine_id": "00000000-0000-1000-8000-0016CB91E972",
+        "os_build": "10K549",
+        "os_version": "10.6.8",
+        "physical": true
+      },
+      "status": "ready",
+      "tag_object": "7cadca4c6e8c821fa7b75b50006b1806ccebdf1c"
     },
     {
       "binary_sha256": "e7bb6fc5dd44800eec6e3398baa6e71deaad961e9120bb0da2d5b54efe8b7ef6",

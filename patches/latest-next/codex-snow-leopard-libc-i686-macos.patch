@@ -1,0 +1,143 @@
+diff --git a/codex-rs/cli/src/main.rs b/codex-rs/cli/src/main.rs
+index 9e6de17..f6dbce1 100644
+--- a/codex-rs/cli/src/main.rs
++++ b/codex-rs/cli/src/main.rs
+@@ -5026,3 +5026,8 @@ enabled = true
+ #[cfg(all(test, unix))]
+ #[path = "daemon_update_tests.rs"]
+ mod daemon_update_tests;
++
++// Mac OS X 10.6 lacks readlinkat and fcntl F_DUPFD_CLOEXEC, which rustix
++// and the standard library use.
++#[cfg(all(target_os = "macos", target_arch = "x86"))]
++mod snow_leopard_libc;
+diff --git a/codex-rs/cli/src/snow_leopard_libc.rs b/codex-rs/cli/src/snow_leopard_libc.rs
+new file mode 100644
+index 0000000..ebb3834
+--- /dev/null
++++ b/codex-rs/cli/src/snow_leopard_libc.rs
+@@ -0,0 +1,124 @@
++//! What Mac OS X 10.6 lacks of the C library that the standard library and
++//! rustix expect of macOS. The binary defines these itself, and its own
++//! definitions are linked ahead of libSystem's.
++//!
++//! - `readlinkat`: 10.6 has none of the `*at` file functions (they came
++//!   with OS X 10.10), yet rustix links `readlinkat`, which it also uses for
++//!   `readlink`. A path relative to a directory descriptor is resolved
++//!   through `F_GETPATH`.
++//! - `fcntl` with `F_DUPFD_CLOEXEC`: the standard library duplicates every
++//!   descriptor it clones (`try_clone`) with this command, which came with
++//!   OS X 10.7. 10.6 answers ENOTTY or EBADF, and `codex exec` stopped there
++//!   before its first request. The descriptor is duplicated with `F_DUPFD`
++//!   and then marked close-on-exec; every other command goes to libSystem.
++
++use std::ffi::c_char;
++use std::ffi::c_int;
++use std::ffi::c_void;
++use std::sync::atomic::AtomicUsize;
++use std::sync::atomic::Ordering;
++
++unsafe extern "C" {
++    fn readlink(path: *const c_char, buffer: *mut c_char, size: usize) -> isize;
++    fn strlen(text: *const c_char) -> usize;
++    fn __error() -> *mut c_int;
++    fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
++    #[link_name = "close$UNIX2003"]
++    fn close(descriptor: c_int) -> c_int;
++}
++
++const AT_FDCWD: c_int = -2;
++const F_DUPFD: c_int = 0;
++const F_SETFD: c_int = 2;
++const FD_CLOEXEC: isize = 1;
++const F_GETPATH: c_int = 50;
++const F_DUPFD_CLOEXEC: c_int = 67;
++const PATH_MAX: usize = 1024;
++const ENAMETOOLONG: c_int = 63;
++const RTLD_NEXT: *mut c_void = -1isize as *mut c_void;
++
++// On i386 every fcntl argument is one word (an int or a pointer), and the
++// caller removes what it pushed, so a fixed third argument reads the same
++// slot a variadic one would.
++type Fcntl = unsafe extern "C" fn(c_int, c_int, isize) -> c_int;
++
++static FCNTL: AtomicUsize = AtomicUsize::new(0);
++static FCNTL_UNIX2003: AtomicUsize = AtomicUsize::new(0);
++
++unsafe fn libsystem(cache: &AtomicUsize, name: &'static [u8]) -> Fcntl {
++    let mut address = cache.load(Ordering::Relaxed);
++    if address == 0 {
++        address = unsafe { dlsym(RTLD_NEXT, name.as_ptr().cast()) } as usize;
++        if address == 0 {
++            std::process::abort();
++        }
++        cache.store(address, Ordering::Relaxed);
++    }
++    unsafe { std::mem::transmute::<usize, Fcntl>(address) }
++}
++
++unsafe fn fcntl_through(real: Fcntl, descriptor: c_int, command: c_int, argument: isize) -> c_int {
++    unsafe {
++        if command != F_DUPFD_CLOEXEC {
++            return real(descriptor, command, argument);
++        }
++        let duplicate = real(descriptor, F_DUPFD, argument);
++        if duplicate >= 0 && real(duplicate, F_SETFD, FD_CLOEXEC) == -1 {
++            let error = *__error();
++            close(duplicate);
++            *__error() = error;
++            return -1;
++        }
++        duplicate
++    }
++}
++
++/// # Safety
++/// The same contract as `fcntl`.
++#[unsafe(export_name = "fcntl$UNIX2003")]
++pub unsafe extern "C" fn fcntl_unix2003(descriptor: c_int, command: c_int, argument: isize) -> c_int {
++    unsafe {
++        fcntl_through(
++            libsystem(&FCNTL_UNIX2003, b"fcntl$UNIX2003\0"),
++            descriptor,
++            command,
++            argument,
++        )
++    }
++}
++
++/// # Safety
++/// The same contract as `fcntl`.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn fcntl(descriptor: c_int, command: c_int, argument: isize) -> c_int {
++    unsafe { fcntl_through(libsystem(&FCNTL, b"fcntl\0"), descriptor, command, argument) }
++}
++
++/// # Safety
++/// The same contract as POSIX `readlinkat`.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn readlinkat(
++    directory: c_int,
++    path: *const c_char,
++    buffer: *mut c_char,
++    size: usize,
++) -> isize {
++    unsafe {
++        if directory == AT_FDCWD || *path == b'/' as c_char {
++            return readlink(path, buffer, size);
++        }
++        let mut joined = [0 as c_char; PATH_MAX];
++        if fcntl_unix2003(directory, F_GETPATH, joined.as_mut_ptr() as isize) == -1 {
++            return -1;
++        }
++        let head = strlen(joined.as_ptr());
++        let tail = strlen(path);
++        if head + 1 + tail + 1 > PATH_MAX {
++            *__error() = ENAMETOOLONG;
++            return -1;
++        }
++        joined[head] = b'/' as c_char;
++        std::ptr::copy_nonoverlapping(path, joined.as_mut_ptr().add(head + 1), tail + 1);
++        readlink(joined.as_ptr(), buffer, size)
++    }
++}

@@ -779,6 +779,60 @@
       ]
     },
     {
+      "recipe_id": "latest-slf18-rust1.99.1-94bac568",
+      "family_id": "slf-18-3b4ffc69e815",
+      "family_signature_sha256": "3b4ffc69e815b3dd3d8bc5f04edab695c6167c3c98b11fa32683d1dc1f6f3adc",
+      "recipe_kind": "latest",
+      "manifest_path": "scripts/recipes/latest-slf18-rust1.99.1-94bac568/recipe.json",
+      "recipe_digest": "4aad096457abc759be830f3a0c6443641efb573ced5307ccbb2a90de046f84ba",
+      "stage_script": "scripts/stage-latest-release-next.sh",
+      "build_script": "scripts/build-latest-release.sh",
+      "patched_packages": [
+        "mio@1.2.4",
+        "os_info@3.14.0",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "serial2@0.2.33",
+        "tokio@1.52.3",
+        "webbrowser@1.2.4"
+      ],
+      "canary_ref": "rust-v0.177.3",
+      "supported_refs": [
+        "rust-v0.175.0",
+        "rust-v0.176.0",
+        "rust-v0.176.1",
+        "rust-v0.177.0",
+        "rust-v0.177.1",
+        "rust-v0.177.3"
+      ],
+      "follows_family": true
+    },
+    {
+      "recipe_id": "latest-slf18-rust1.99.1-8b50c762",
+      "family_id": "slf-18-3b4ffc69e815",
+      "family_signature_sha256": "3b4ffc69e815b3dd3d8bc5f04edab695c6167c3c98b11fa32683d1dc1f6f3adc",
+      "recipe_kind": "latest",
+      "manifest_path": "scripts/recipes/latest-slf18-rust1.99.1-8b50c762/recipe.json",
+      "recipe_digest": "9f442a1c647d540075c52a1a21921a0a3fd876ef12bf77542012655de2b360a9",
+      "stage_script": "scripts/stage-latest-release-next.sh",
+      "build_script": "scripts/build-latest-release.sh",
+      "patched_packages": [
+        "mio@1.2.4",
+        "os_info@3.14.0",
+        "ring@0.17.14",
+        "security-framework@2.11.1",
+        "serial2@0.2.33",
+        "tokio@1.52.3",
+        "webbrowser@1.2.4"
+      ],
+      "canary_ref": "rust-v0.174.0",
+      "supported_refs": [
+        "rust-v0.173.0",
+        "rust-v0.174.0"
+      ],
+      "follows_family": false
+    },
+    {
       "recipe_id": "latest-slf18-rust1.99.1-172f680f",
       "family_id": "slf-18-3b4ffc69e815",
       "family_signature_sha256": "3b4ffc69e815b3dd3d8bc5f04edab695c6167c3c98b11fa32683d1dc1f6f3adc",
@@ -801,7 +855,7 @@
         "rust-v0.171.0",
         "rust-v0.172.0"
       ],
-      "follows_family": true
+      "follows_family": false
     },
     {
       "recipe_id": "latest-slf18-rust1.95.0-ddfe6fc0",
