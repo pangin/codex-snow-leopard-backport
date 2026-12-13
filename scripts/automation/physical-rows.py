@@ -63,6 +63,8 @@ def note(functional: dict[str, Any], recorded_at: str) -> str:
         described = f"terminal UI ({screen}"
         if ui.get("tui_device_code") == "shown":
             described += ", device-code screen"
+        if ui.get("tui_exit_by") == "hangup":
+            described += ", left when its terminal closed"
         parts.append(described + ")")
     probe = details.get("functional_status", {}).get("probe", "")
     parts.append("no completion subcommand" if "no completion subcommand" in probe else "completion")

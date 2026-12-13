@@ -273,6 +273,29 @@ while [ "$waited" -lt "$exit_limit" ]; do
     sleep 1
     waited=$((waited + 1))
 done
+exit_by=keys
+if [ -z "$left" ] && [ "$first_screen" = sign-in ] &&
+    "$binary" --version 2>/dev/null | grep -E -q '^codex-cli 0\.5[67]\.[0-9]+$'; then
+    # rust-v0.56.0 made the sign-in screen ignore Ctrl-C, Ctrl-D and q while
+    # the sign-in step is in progress, which it is from the first screen on
+    # (onboarding_screen.rs, is_auth_in_progress); rust-v0.58.0 made them
+    # leave the app again. On every platform a signed-out user of those two
+    # releases leaves by closing the terminal, so that is what is checked:
+    # the terminal goes away and Codex has to follow it.
+    codex_pid=$(ps -A -o pid= -o ppid= | awk -v parent="$session_pid" '$2 == parent { print $1; exit }')
+    kill -HUP "$session_pid" >/dev/null 2>&1 || true
+    hung_up=0
+    while [ "$hung_up" -lt 10 ]; do
+        if ! kill -0 "$session_pid" >/dev/null 2>&1 &&
+            { [ -z "$codex_pid" ] || ! kill -0 "$codex_pid" >/dev/null 2>&1; }; then
+            left=$((waited + hung_up))
+            exit_by=hangup
+            break
+        fi
+        sleep 1
+        hung_up=$((hung_up + 1))
+    done
+fi
 if [ -z "$left" ]; then
     fail "the terminal UI did not leave within $exit_limit seconds of being asked to"
 fi
@@ -291,5 +314,6 @@ if [ -n "$code_seconds" ]; then
     echo "tui_device_code_seconds=$code_seconds"
 fi
 echo "tui_exit_seconds=$left"
+echo "tui_exit_by=$exit_by"
 echo "tui_output_bytes=$(wc -c <"$capture" | tr -d ' ')"
 echo "test-tui-on-snow-leopard: PASS"

@@ -252,7 +252,7 @@ def facts(device: dict[str, Any], version: str) -> dict[str, Any]:
         "tui": dict(
             line.split("=", 1) for line in tui.splitlines()
             if line.startswith(("tui_first_screen=", "tui_start_seconds=", "tui_device_code=",
-                                "tui_exit_seconds="))
+                                "tui_exit_seconds=", "tui_exit_by="))
         ),
         "api_reach": reached,
     }
@@ -361,8 +361,11 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
     local_log = [str(args.build_log)]
     functional = (
         "terminal UI started in a pseudo-terminal, showed its first screen "
-        f"({seen['tui'].get('tui_first_screen', '?')}) and left when asked; "
-        "a request to the API with a key that is not valid was refused by the service "
+        f"({seen['tui'].get('tui_first_screen', '?')}) and "
+        + ("left when its terminal was closed (the sign-in screen of this release "
+           "ignores Ctrl-C, upstream); "
+           if seen["tui"].get("tui_exit_by") == "hangup" else "left when asked; ")
+        + "a request to the API with a key that is not valid was refused by the service "
         "over HTTPS (401)"
     )
     if seen["completion_bytes"] is None:

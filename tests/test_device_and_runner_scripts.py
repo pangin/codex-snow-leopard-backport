@@ -119,6 +119,17 @@ class DeviceChecks(unittest.TestCase):
         self.assertEqual(check.count("printf 'n\\n' >&3"), 1)
         self.assertIn("'> *2" + chr(92) + ". +Sign in with Device Code'", check)
         self.assertIn("tui_device_code=$device_code", check)
+        # Closing the terminal stands in for the keys only where upstream's
+        # sign-in screen ignored them (0.56 and 0.57), only after the keys
+        # had their full time, and the report says which way it left.
+        hangup = check.index('kill -HUP "$session_pid"')
+        self.assertLess(hangup, check.index("fail \"the terminal UI did not leave within"))
+        gate = check.index('if [ -z "$left" ] && [ "$first_screen" = sign-in ] &&')
+        self.assertLess(check.index('while [ "$waited" -lt "$exit_limit" ]; do'), gate)
+        self.assertLess(gate, hangup)
+        self.assertIn("grep -E -q '^codex-cli 0\\.5[67]\\.[0-9]+$'", check)
+        self.assertEqual(check.count("kill -HUP"), 1)
+        self.assertIn("tui_exit_by=$exit_by", check)
 
     def test_logs_kept_on_this_machine_are_redacted(self) -> None:
         script = code(DEVICE)
