@@ -60,6 +60,7 @@ PATCH_TREE = "patches/latest"
 NEXT_SCRIPTS = (
     "scripts/stage-latest-cross-next.sh",
     "scripts/stage-latest-release-next.sh",
+    "scripts/use-snow-leopard-release-feed.py",
 )
 NEXT_STAGE_SCRIPT = "scripts/stage-latest-release-next.sh"
 NEXT_PATCH_TREE = "patches/latest-next"

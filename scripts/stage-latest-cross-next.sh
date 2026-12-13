@@ -223,6 +223,17 @@ select_compatibility_patches() {
     fi
     libc_patch="$script_root/patches/latest-next/codex-snow-leopard-libc-i686-macos.patch"
 
+    # The update check asks GitHub for the latest openai/codex release, and
+    # the notice sends the reader there; none of those builds runs on 10.6.
+    # The rule points both at this kit's own releases. It knows every
+    # literal it rewrites and refuses a release where one differs.
+    local feed_rule
+    if ! feed_rule=$(python3 "$script_root/scripts/use-snow-leopard-release-feed.py" --check \
+            "$source_root" 2>&1); then
+        echo "the update check of $expected_tag is not the one the release feed rule was written for: ${feed_rule#use-snow-leopard-release-feed: }" >&2
+        return 1
+    fi
+
     # Questions the TUI asks macOS through AppKit or Foundation when it
     # starts. Two of them use selectors that Mac OS X 10.6 does not have,
     # which raises an Objective-C exception that ends the process, and none
@@ -319,6 +330,7 @@ stage_source() {
     fi
     # After the patches: one of them adds to the client builder too.
     python3 "$script_root/scripts/use-rustls-by-default.py" "$codex_rs/http-client"
+    python3 "$script_root/scripts/use-snow-leopard-release-feed.py" "$codex_rs"
 }
 
 select_compatibility_patches "$codex_rs"

@@ -1,6 +1,6 @@
 {
   "schema": "codex-snow-leopard-recipe-v1",
-  "recipe_id": "latest-slf18-rust1.99.1-94bac568",
+  "recipe_id": "latest-slf18-rust1.99.1-bc9d6e7c",
   "family_id": "slf-18-3b4ffc69e815",
   "family_signature_sha256": "3b4ffc69e815b3dd3d8bc5f04edab695c6167c3c98b11fa32683d1dc1f6f3adc",
   "canary": {
@@ -61,7 +61,7 @@
     },
     {
       "path": "scripts/stage-latest-cross-next.sh",
-      "sha256": "f991d02857026748272042a533a2327e027f4f2db85ccc5230ef2c67c1864bd8"
+      "sha256": "574de5e877e463a97741e267dfdd743535341b09861bc2f942095c029cb09786"
     },
     {
       "path": "scripts/stage-latest-cross.sh",
@@ -78,6 +78,10 @@
     {
       "path": "scripts/use-rustls-by-default.py",
       "sha256": "f26e8a940385b18e449a63207b0822a314f323e5c53fc84c1b692712b615a6e5"
+    },
+    {
+      "path": "scripts/use-snow-leopard-release-feed.py",
+      "sha256": "4e90576db433c3f7e51e8705bb0bd1b7a53ab2cb540aba07f57785016db10f54"
     },
     {
       "path": "scripts/verify-snow-leopard-binary.sh",

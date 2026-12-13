@@ -779,12 +779,12 @@
       ]
     },
     {
-      "recipe_id": "latest-slf18-rust1.99.1-94bac568",
+      "recipe_id": "latest-slf18-rust1.99.1-bc9d6e7c",
       "family_id": "slf-18-3b4ffc69e815",
       "family_signature_sha256": "3b4ffc69e815b3dd3d8bc5f04edab695c6167c3c98b11fa32683d1dc1f6f3adc",
       "recipe_kind": "latest",
-      "manifest_path": "scripts/recipes/latest-slf18-rust1.99.1-94bac568/recipe.json",
-      "recipe_digest": "4aad096457abc759be830f3a0c6443641efb573ced5307ccbb2a90de046f84ba",
+      "manifest_path": "scripts/recipes/latest-slf18-rust1.99.1-bc9d6e7c/recipe.json",
+      "recipe_digest": "881ba79868b58c9ba19254458ba002dfb2aea28f7f660b83f531bf582fb274d8",
       "stage_script": "scripts/stage-latest-release-next.sh",
       "build_script": "scripts/build-latest-release.sh",
       "patched_packages": [
@@ -808,12 +808,12 @@
       "follows_family": true
     },
     {
-      "recipe_id": "latest-slf18-rust1.99.1-8b50c762",
+      "recipe_id": "latest-slf18-rust1.99.1-1090b254",
       "family_id": "slf-18-3b4ffc69e815",
       "family_signature_sha256": "3b4ffc69e815b3dd3d8bc5f04edab695c6167c3c98b11fa32683d1dc1f6f3adc",
       "recipe_kind": "latest",
-      "manifest_path": "scripts/recipes/latest-slf18-rust1.99.1-8b50c762/recipe.json",
-      "recipe_digest": "9f442a1c647d540075c52a1a21921a0a3fd876ef12bf77542012655de2b360a9",
+      "manifest_path": "scripts/recipes/latest-slf18-rust1.99.1-1090b254/recipe.json",
+      "recipe_digest": "a574b25fd6388520809af62ea590a245ecd0fd137dc151836ca5643a48827bfc",
       "stage_script": "scripts/stage-latest-release-next.sh",
       "build_script": "scripts/build-latest-release.sh",
       "patched_packages": [
