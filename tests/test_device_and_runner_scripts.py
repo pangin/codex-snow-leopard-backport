@@ -188,7 +188,20 @@ class RunnerScripts(unittest.TestCase):
         self.assertIn(':/mnt/d/codex-snowleopard-build:ro"', launcher)
         self.assertNotIn("--privileged", launcher)
         self.assertNotIn("docker.sock", launcher)
-        self.assertEqual(launcher.count(" -v "), 2)
+        # Only named folders of the build volume, never the whole of it.
+        self.assertNotIn('"$CODEX_SL_BUILD_VOLUME:/work"', launcher)
+        self.assertEqual(launcher.count(" -v "), 1)
+        self.assertEqual(launcher.count('mounts+=(-v '), 2)
+        self.assertIn('"${mounts[@]}" \\', launcher)
+        writable = launcher[launcher.index("writable_folders=("):launcher.index("readonly_folders=(")]
+        readonly = launcher[launcher.index("readonly_folders=("):launcher.index("mounts=()")]
+        self.assertIn('"ci-runner-cargo-home:/work/codex-cargo-home"', writable,
+                      "the runner has a Cargo home of its own")
+        for kept_out in ("backports:", "backports-older", "candidates", "rollback",
+                         "next-track", "kit-snapshots", '"codex-cargo-home:'):
+            self.assertNotIn(kept_out, writable + readonly)
+        self.assertIn('"rust-build:/work/rust-build"', readonly)
+        self.assertIn('${entry#*:}:ro"', launcher)
 
 
 if __name__ == "__main__":
