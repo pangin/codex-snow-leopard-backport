@@ -1,6 +1,6 @@
 {
   "schema": "codex-snow-leopard-recipe-v1",
-  "recipe_id": "older-slf10-98db138f",
+  "recipe_id": "older-slf10-dffc24c4",
   "family_id": "slf-10-05592d942f22",
   "family_signature_sha256": "05592d942f224bd0ebde0aad6e48e4ec5c9d6aa99f1bf2bb1c4c2518074af58c",
   "canary": {
@@ -33,7 +33,8 @@
     "os_info": "3.14.0",
     "v8": "none",
     "realtime-webrtc": "none",
-    "source": "none"
+    "source": "none",
+    "security-framework-3": "3.7.0"
   },
   "scripts": [
     {
@@ -71,6 +72,10 @@
     {
       "path": "scripts/stage-older-cross.sh",
       "sha256": "001906361cd6f11faa08c80f9cbe1e52b789df4fdaac3550b399fc7141aa8261"
+    },
+    {
+      "path": "scripts/stage-older-release-security-framework-3.sh",
+      "sha256": "905111994668feee441d5b72b1391e37674f4f7ba30c6879a2682c8eee9b57ab"
     },
     {
       "path": "scripts/stage-older-release.sh",
@@ -139,6 +144,10 @@
       "sha256": "dc78d27124db1b0504d4377a752fb71c06b385cd8eddf39bce1677b444c0a9f5"
     },
     {
+      "path": "patches/older/security-framework-3.7.0-snow-leopard.patch",
+      "sha256": "51940c593c7764d5e15e71fe584260934085d6d771141cbf077c40a939690a17"
+    },
+    {
       "path": "patches/older/serial2-ioctl-request-width.patch",
       "sha256": "32f551bf811683a97fd6016f5730942864a5240213d783f9e0bb2dc34875d2dd"
     },
@@ -161,6 +170,7 @@
     "reqwest@0.12.28",
     "ring@0.17.14",
     "security-framework@2.11.1",
+    "security-framework@3.7.0",
     "serial2@0.2.34",
     "tokio@1.49.0",
     "webbrowser@1.1.0"

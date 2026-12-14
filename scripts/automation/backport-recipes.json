@@ -378,13 +378,13 @@
       ]
     },
     {
-      "recipe_id": "older-slf10-98db138f",
+      "recipe_id": "older-slf10-dffc24c4",
       "family_id": "slf-10-05592d942f22",
       "family_signature_sha256": "05592d942f224bd0ebde0aad6e48e4ec5c9d6aa99f1bf2bb1c4c2518074af58c",
       "recipe_kind": "historical",
-      "manifest_path": "scripts/recipes/older-slf10-98db138f/recipe.json",
-      "recipe_digest": "b7967ed63acc8723de8a9a627ecfce8becc94d7d1c073fe299825870c9d30ead",
-      "stage_script": "scripts/stage-older-release.sh",
+      "manifest_path": "scripts/recipes/older-slf10-dffc24c4/recipe.json",
+      "recipe_digest": "debdd1e1dd2d26fafeddb19dde646e3a9e81c8aa06fbdb732ad768bbe4838f00",
+      "stage_script": "scripts/stage-older-release-security-framework-3.sh",
       "build_script": "scripts/build-older-cross.sh",
       "patched_packages": [
         "aws-lc-sys@0.37.0",
@@ -396,6 +396,7 @@
         "reqwest@0.12.28",
         "ring@0.17.14",
         "security-framework@2.11.1",
+        "security-framework@3.7.0",
         "serial2@0.2.34",
         "tokio@1.49.0",
         "webbrowser@1.1.0"
@@ -779,12 +780,12 @@
       ]
     },
     {
-      "recipe_id": "latest-slf18-rust1.99.1-bc9d6e7c",
+      "recipe_id": "latest-slf18-rust1.99.1-6701795f",
       "family_id": "slf-18-3b4ffc69e815",
       "family_signature_sha256": "3b4ffc69e815b3dd3d8bc5f04edab695c6167c3c98b11fa32683d1dc1f6f3adc",
       "recipe_kind": "latest",
-      "manifest_path": "scripts/recipes/latest-slf18-rust1.99.1-bc9d6e7c/recipe.json",
-      "recipe_digest": "881ba79868b58c9ba19254458ba002dfb2aea28f7f660b83f531bf582fb274d8",
+      "manifest_path": "scripts/recipes/latest-slf18-rust1.99.1-6701795f/recipe.json",
+      "recipe_digest": "ec84ed8f761aa69e7964b59c63cf3b9be890261b51bbeb3fddab3a2d5fb5813c",
       "stage_script": "scripts/stage-latest-release-next.sh",
       "build_script": "scripts/build-latest-release.sh",
       "patched_packages": [
@@ -796,14 +797,15 @@
         "tokio@1.52.3",
         "webbrowser@1.2.4"
       ],
-      "canary_ref": "rust-v0.177.3",
+      "canary_ref": "rust-v0.177.4",
       "supported_refs": [
         "rust-v0.175.0",
         "rust-v0.176.0",
         "rust-v0.176.1",
         "rust-v0.177.0",
         "rust-v0.177.1",
-        "rust-v0.177.3"
+        "rust-v0.177.3",
+        "rust-v0.177.4"
       ],
       "follows_family": true
     },

@@ -18,6 +18,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 STAGE = ROOT / "scripts" / "stage-older-cross.sh"
 CODEX_CLIENT_STAGE = ROOT / "scripts" / "stage-older-release-codex-client.sh"
+SECURITY_FRAMEWORK_3_STAGE = ROOT / "scripts" / "stage-older-release-security-framework-3.sh"
+SECURITY_FRAMEWORK_3_PATCH = ROOT / "patches/older/security-framework-3.7.0-snow-leopard.patch"
 SURVEY = ROOT / "scripts" / "survey-older-stageability.sh"
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 CRATE_PATCHES = {
@@ -150,6 +152,8 @@ class OlderTrackStage(unittest.TestCase):
         for name, versions in sorted(crates.items()):
             for version in [versions] if isinstance(versions, str) else versions:
                 files = {"src/secure_transport.rs": "// upstream\n"} if name == "security-framework" else {}
+                if name == "security-framework" and version == "3.7.0":
+                    files = preimage(SECURITY_FRAMEWORK_3_PATCH)
                 if name == "webbrowser":
                     options = "dont_switch: bool," if version >= "1.2" else ""
                     files = {"src/macos.rs": "// upstream Launch Services code\n",
@@ -759,6 +763,100 @@ class OlderTrackStage(unittest.TestCase):
                 refused = self.stage_codex_client(commit)
                 self.assertEqual(refused.returncode, 1)
                 self.assertIn("does not keep its HTTP client in codex-client", refused.stderr)
+
+    def stage_security_framework_3(self, commit: str, *arguments: str, kit: Path = ROOT,
+                                   ) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [self.bash, (kit / SECURITY_FRAMEWORK_3_STAGE.relative_to(ROOT)).as_posix(), *arguments,
+             self.checkout.as_posix()],
+            env=os.environ | {
+                "CODEX_TAG": "rust-v0.105.0", "CODEX_COMMIT": commit,
+                "CARGO_HOME": self.cargo_home.as_posix(),
+                "PATH": self.shims.as_posix() + os.pathsep + os.environ["PATH"],
+            },
+            capture_output=True, text=True, check=False, timeout=120,
+        )
+
+    def native_tls_release(self, version: str, dependency: str | None = None) -> str:
+        """A release like 0.105.0: native-tls on a second security-framework."""
+        return self.release(
+            self.FULL | {"security-framework": ["2.11.1", version], "native-tls": "0.2.18"},
+            depends={"native-tls": [dependency or f"security-framework {version}",
+                                    "security-framework-sys"]},
+        )
+
+    def test_a_native_tls_on_security_framework_3_7_0_gets_a_second_patched_copy(self) -> None:
+        commit = self.native_tls_release("3.7.0")
+        plain = self.stage_codex_client(commit, "--print-selection")
+        self.assertEqual(plain.returncode, 0, plain.stderr)
+        selection = self.stage_security_framework_3(commit, "--print-selection")
+        self.assertEqual(selection.returncode, 0, selection.stderr)
+        self.assertEqual(selection.stdout, plain.stdout + "security-framework-3=3.7.0\n")
+
+        # Staged with a copy of the kit whose stage-older-release.sh does only
+        # what stage-older-cross.sh does: the downloads need a real builder.
+        kit = self.root / "kit"
+        (kit / "scripts").mkdir(parents=True)
+        shutil.copy2(SECURITY_FRAMEWORK_3_STAGE, kit / "scripts")
+        for name in ("stage-older-cross.sh", "stage-older-release.sh"):
+            (kit / "scripts" / name).write_text(
+                f'#!/usr/bin/env bash\nexec bash "{STAGE.as_posix()}" "$@"\n',
+                encoding="utf-8", newline="\n",
+            )
+        target = kit / SECURITY_FRAMEWORK_3_PATCH.relative_to(ROOT)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(SECURITY_FRAMEWORK_3_PATCH, target)
+        result = self.stage_security_framework_3(commit, kit=kit)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("staged Snow Leopard patches in", result.stdout)
+        self.assertIn("staged security-framework 3.7.0 for Mac OS X 10.6", result.stdout)
+        rs = self.checkout / "codex-rs"
+        second = rs / "patches/security-framework-3"
+        self.assertIn('version = "3.7.0"', (second / "Cargo.toml").read_text())
+        transport = (second / "src/secure_transport.rs").read_text(encoding="utf-8")
+        self.assertIn("SSLNewContext(", transport)
+        self.assertIn('snow_leopard_symbol(b"SSLSetALPNProtocols\\0")', transport)
+        self.assertIn('b"SecTrustEvaluateWithError\\0"', (second / "src/trust.rs").read_text(encoding="utf-8"))
+        # 2.11.1 is staged as before.
+        self.assertIn('version = "2.11.1"', (rs / "patches/security-framework/Cargo.toml").read_text())
+        manifest = tomllib.loads((rs / "Cargo.toml").read_text())
+        table = manifest["patch"]["crates-io"]
+        self.assertEqual(table["security-framework"], {"path": "patches/security-framework"})
+        self.assertEqual(table["security-framework-3"],
+                         {"path": "patches/security-framework-3", "package": "security-framework"})
+        # The build lists both copies as the crates it replaces.
+        listed = subprocess.run(
+            [sys.executable, str(ROOT / "scripts/lock-local-crates.py"), "list",
+             "--manifest", str(rs / "Cargo.toml")],
+            capture_output=True, text=True, check=True,
+        ).stdout.split()
+        self.assertIn("security-framework@2.11.1", listed)
+        self.assertIn("security-framework@3.7.0", listed)
+
+    def test_a_native_tls_on_a_security_framework_3_without_a_patch_is_refused(self) -> None:
+        commit = self.native_tls_release("3.5.1")
+        for arguments in (("--print-selection",), ()):
+            result = self.stage_security_framework_3(commit, *arguments)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("native-tls of rust-v0.105.0 uses security-framework 3.5.1", result.stderr)
+        self.assertFalse((self.checkout / "codex-rs/patches").exists())
+
+    def test_any_other_release_is_answered_as_the_codex_client_script_answers_and_not_staged(self) -> None:
+        releases = {
+            "no native-tls": lambda: self.release(self.FULL),
+            "native-tls on 2.11.1": lambda: self.native_tls_release(
+                "3.7.0", dependency="security-framework 2.11.1"),
+        }
+        for label, make in releases.items():
+            with self.subTest(label):
+                commit = make()
+                plain = self.stage_codex_client(commit, "--print-selection")
+                self.assertEqual(plain.returncode, 0, plain.stderr)
+                selection = self.stage_security_framework_3(commit, "--print-selection")
+                self.assertEqual((selection.returncode, selection.stdout), (0, plain.stdout))
+                refused = self.stage_security_framework_3(commit)
+                self.assertEqual(refused.returncode, 1)
+                self.assertIn("does not link security-framework 3 through native-tls", refused.stderr)
 
     def test_refuses_a_codex_client_source_its_patches_do_not_fit(self) -> None:
         sources = self.codex_client_sources()

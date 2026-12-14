@@ -44,9 +44,11 @@ class ScriptModes(unittest.TestCase):
         steps = sorted({recipe[key] for recipe in registry for key in ("stage_script", "build_script")})
         # The stage and the build step of the latest and of the older track,
         # the stage step of the older releases whose HTTP client is in
-        # codex-client, and that of the latest releases from 0.173.
-        self.assertEqual(len(steps), 6)
+        # codex-client, that of 0.105.0 (security-framework 3), and that of
+        # the latest releases from 0.173.
+        self.assertEqual(len(steps), 7)
         self.assertIn("scripts/stage-older-release-codex-client.sh", steps)
+        self.assertIn("scripts/stage-older-release-security-framework-3.sh", steps)
         self.assertIn("scripts/stage-latest-release-next.sh", steps)
         # run-backport-release.sh executes these, and the verifier, as programs.
         # The steps of the two reviewed family recipes are no longer named by

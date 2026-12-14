@@ -53,6 +53,14 @@ STAGE_SCRIPT = "scripts/stage-older-release.sh"
 # script and the patches belong to their recipes and to no other.
 CODEX_CLIENT_SOURCE = "codex-client-source"
 CODEX_CLIENT_STAGE_SCRIPT = "scripts/stage-older-release-codex-client.sh"
+# rust-v0.105.0 locks a native-tls that uses security-framework 3.7.0 beside
+# 2.11.1. A script of its own stages that copy too, with the kit's patch;
+# its selection names the version under this key.
+SECURITY_FRAMEWORK_3 = "security-framework-3"
+SECURITY_FRAMEWORK_3_STAGE_SCRIPT = "scripts/stage-older-release-security-framework-3.sh"
+SECURITY_FRAMEWORK_3_PATCHES = {
+    "3.7.0": "patches/older/security-framework-3.7.0-snow-leopard.patch",
+}
 BUILD_SCRIPT = "scripts/build-older-cross.sh"
 # What every release of the track is staged and built with.
 PATCH_FILES = (
@@ -156,7 +164,15 @@ def packages(row: dict[str, str], selection: dict[str, str]) -> list[str]:
     for name in ("aws-lc-sys", "coreaudio-sys", "mach2", "cpal", "os_info", "reqwest", "v8"):
         if selection.get(name, "none") != "none":
             locked[name] = selection[name]
-    return [f"{name}@{locked[name]}" for name in sorted(locked)]
+    specs = [f"{name}@{locked[name]}" for name in sorted(locked)]
+    second = selection.get(SECURITY_FRAMEWORK_3, "none")
+    if second != "none":
+        if second not in row["security_framework"].split(","):
+            raise RecipeError(f"{ref}: security-framework {second} is not locked")
+        # Both copies of the crate, in the order the build lists them.
+        specs.insert(specs.index(f"security-framework@{SECURITY_FRAMEWORK}") + 1,
+                     f"security-framework@{second}")
+    return specs
 
 
 def inputs(root: Path, selection: dict[str, str]) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
@@ -170,6 +186,14 @@ def inputs(root: Path, selection: dict[str, str]) -> tuple[list[dict[str, str]],
         if selection.get(rule, "none") != "none":
             scripts += RULE_SCRIPTS[rule]
     names = selection.get("source", "none").split(",")
+    second = selection.get(SECURITY_FRAMEWORK_3, "none")
+    if second != "none":
+        if second not in SECURITY_FRAMEWORK_3_PATCHES:
+            raise RecipeError(f"no patch for security-framework {second}")
+        if selection.get(CODEX_CLIENT_SOURCE, "none") != "none":
+            raise RecipeError("no stage script takes both codex-client and security-framework 3")
+        scripts.append(SECURITY_FRAMEWORK_3_STAGE_SCRIPT)
+        patches.append(SECURITY_FRAMEWORK_3_PATCHES[second])
     if selection.get(CODEX_CLIENT_SOURCE, "none") != "none":
         scripts.append(CODEX_CLIENT_STAGE_SCRIPT)
         names += selection[CODEX_CLIENT_SOURCE].split(",")
@@ -186,6 +210,10 @@ def inputs(root: Path, selection: dict[str, str]) -> tuple[list[dict[str, str]],
 
 def stage_script(selection: dict[str, str]) -> str:
     """The script the releases of one selection are staged with."""
+    if selection.get(SECURITY_FRAMEWORK_3, "none") != "none":
+        if selection.get(CODEX_CLIENT_SOURCE, "none") != "none":
+            raise RecipeError("no stage script takes both codex-client and security-framework 3")
+        return SECURITY_FRAMEWORK_3_STAGE_SCRIPT
     if selection.get(CODEX_CLIENT_SOURCE, "none") != "none":
         return CODEX_CLIENT_STAGE_SCRIPT
     return STAGE_SCRIPT

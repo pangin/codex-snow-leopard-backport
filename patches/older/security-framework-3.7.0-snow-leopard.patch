@@ -1,0 +1,210 @@
+security-framework 3.7.0 for Mac OS X 10.6 (i386).
+
+rust-v0.105.0 alone locks native-tls 0.2.18, which uses security-framework
+3.7.0 instead of the 2.11.1 every other release uses. 3.x turns on ALPN,
+session tickets and SecTrustEvaluateWithError by default and creates its
+contexts with SSLCreateContext, none of which 10.6 has, so the CLI does not
+link. These are the changes patches/security-framework/src/secure_transport.rs
+makes to 2.11.1 (legacy SSLNewContext/SSLDisposeContext, the per-protocol
+version setters), plus a run-time lookup for what 3.x calls directly: ALPN
+and session tickets report errSecUnimplemented where the system lacks them,
+as 2.11.1 does, and trust evaluation falls back to SecTrustEvaluate with the
+same result codes 2.11.1 uses.
+
+--- a/src/secure_transport.rs
++++ b/src/secure_transport.rs
+@@ -76,8 +76,7 @@
+ use core_foundation::array::{CFArray, CFArrayRef};
+ use core_foundation::base::{Boolean, TCFType};
+ use core_foundation::string::CFString;
+-use core_foundation::{declare_TCFType, impl_TCFType};
+-use core_foundation_sys::base::{kCFAllocatorDefault, OSStatus};
++use core_foundation_sys::base::OSStatus;
+ use std::os::raw::c_void;
+ 
+ #[allow(unused_imports)]
+@@ -401,12 +400,27 @@
+     pub const UNKNOWN: Self = Self(kSSLProtocolUnknown);
+ }
+ 
+-declare_TCFType! {
+-    /// A Secure Transport SSL/TLS context object.
+-    SslContext, SSLContextRef
++/// A Secure Transport SSL/TLS context object.
++///
++/// Snow Leopard predates the conversion of `SSLContextRef` to a Core
++/// Foundation object.  It must therefore be created and destroyed with the
++/// legacy SecureTransport entry points instead of CFRetain/CFRelease.
++pub struct SslContext(SSLContextRef);
++
++impl Drop for SslContext {
++    fn drop(&mut self) {
++        unsafe {
++            let _ = SSLDisposeContext(self.0);
++        }
++    }
+ }
+ 
+-impl_TCFType!(SslContext, SSLContextRef, SSLContextGetTypeID);
++/// Looks up a SecureTransport or Security function that Mac OS X 10.6 does
++/// not have, so that a newer system still gets it. Null when it is absent.
++fn snow_leopard_symbol(name: &'static [u8]) -> *mut c_void {
++    debug_assert_eq!(name.last(), Some(&0));
++    unsafe { libc::dlsym(libc::RTLD_DEFAULT, name.as_ptr().cast()) }
++}
+ 
+ impl fmt::Debug for SslContext {
+     #[cold]
+@@ -457,7 +471,15 @@
+     #[inline]
+     pub fn new(side: SslProtocolSide, type_: SslConnectionType) -> Result<Self> {
+         unsafe {
+-            let ctx = SSLCreateContext(kCFAllocatorDefault, side.0, type_.0);
++            if type_.0 != kSSLStreamType {
++                return Err(Error::from_code(errSecParam));
++            }
++
++            let mut ctx = ptr::null_mut();
++            cvt(SSLNewContext(
++                Boolean::from(side.0 == kSSLServerSide),
++                &mut ctx,
++            ))?;
+             Ok(Self(ctx))
+         }
+     }
+@@ -660,7 +682,18 @@
+     /// Sets the maximum protocol version allowed by the session.
+     #[inline]
+     pub fn set_protocol_version_max(&mut self, max_version: SslProtocol) -> Result<()> {
+-        unsafe { cvt(SSLSetProtocolVersionMax(self.0, max_version.0)) }
++        // Snow Leopard has no min/max range setters. AquaTransport upgrades
++        // the legacy TLS engine transparently, so an unrestricted modern
++        // maximum needs no additional configuration. Refuse an explicit old
++        // maximum rather than pretending to enforce it.
++        if max_version.0 == kSSLProtocolUnknown
++            || max_version.0 == kSSLProtocolAll
++            || max_version.0 >= kTLSProtocol11
++        {
++            Ok(())
++        } else {
++            Err(Error::from_code(errSecUnimplemented))
++        }
+     }
+ 
+     /// Returns the minimum protocol version allowed by the session.
+@@ -676,14 +709,40 @@
+     /// Sets the minimum protocol version allowed by the session.
+     #[inline]
+     pub fn set_protocol_version_min(&mut self, min_version: SslProtocol) -> Result<()> {
+-        unsafe { cvt(SSLSetProtocolVersionMin(self.0, min_version.0)) }
++        unsafe {
++            // native-tls defaults to TLS 1.0 minimum. Express that with the
++            // legacy per-protocol API; AquaTransport then supplies the modern
++            // TLS implementation behind SecureTransport.
++            if min_version.0 >= kSSLProtocol3 {
++                cvt(SSLSetProtocolVersionEnabled(
++                    self.0,
++                    kSSLProtocol2,
++                    Boolean::from(false),
++                ))?;
++            }
++            if min_version.0 >= kTLSProtocol1 {
++                cvt(SSLSetProtocolVersionEnabled(
++                    self.0,
++                    kSSLProtocol3,
++                    Boolean::from(false),
++                ))?;
++            }
++            Ok(())
++        }
+     }
+ 
+     /// Returns the set of protocols selected via ALPN if it succeeded.
+     pub fn alpn_protocols(&self) -> Result<Vec<String>> {
+         let mut array: CFArrayRef = ptr::null();
+         unsafe {
+-            cvt(SSLCopyALPNProtocols(self.0, &mut array))?;
++            // OS X 10.13 added ALPN; look it up where it exists.
++            let f = snow_leopard_symbol(b"SSLCopyALPNProtocols\0");
++            if f.is_null() {
++                return Err(Error::from_code(errSecUnimplemented));
++            }
++            let f: unsafe extern "C" fn(SSLContextRef, *mut CFArrayRef) -> OSStatus =
++                std::mem::transmute(f);
++            cvt(f(self.0, &mut array))?;
+ 
+             if array.is_null() {
+                 return Ok(vec![]);
+@@ -708,7 +767,16 @@
+                 .collect::<Vec<_>>(),
+         );
+ 
+-        unsafe { cvt(SSLSetALPNProtocols(self.0, protocols.as_concrete_TypeRef())) }
++        // OS X 10.13 added ALPN; look it up where it exists.
++        let f = snow_leopard_symbol(b"SSLSetALPNProtocols\0");
++        if f.is_null() {
++            return Err(Error::from_code(errSecUnimplemented));
++        }
++        unsafe {
++            let f: unsafe extern "C" fn(SSLContextRef, CFArrayRef) -> OSStatus =
++                std::mem::transmute(f);
++            cvt(f(self.0, protocols.as_concrete_TypeRef()))
++        }
+     }
+ 
+     /// Sets whether the client sends the `SessionTicket` extension in its `ClientHello`.
+@@ -719,7 +787,16 @@
+     ///
+     /// [`SslContext::set_peer_id`]: #method.set_peer_id
+     pub fn set_session_tickets_enabled(&mut self, enabled: bool) -> Result<()> {
+-        unsafe { cvt(SSLSetSessionTicketsEnabled(self.0, Boolean::from(enabled))) }
++        // OS X 10.13 added session tickets; look them up where they exist.
++        let f = snow_leopard_symbol(b"SSLSetSessionTicketsEnabled\0");
++        if f.is_null() {
++            return Err(Error::from_code(errSecUnimplemented));
++        }
++        unsafe {
++            let f: unsafe extern "C" fn(SSLContextRef, Boolean) -> OSStatus =
++                std::mem::transmute(f);
++            cvt(f(self.0, Boolean::from(enabled)))
++        }
+     }
+ 
+     /// Returns the number of bytes which can be read without triggering a
+--- a/src/trust.rs
++++ b/src/trust.rs
+@@ -224,8 +224,33 @@
+     /// Evaluates trust. Requires macOS 10.14 (checked at runtime) or iOS,
+     /// otherwise it just calls `evaluate()`.
+     pub fn evaluate_with_error(&self) -> Result<(), CFError> {
++        // macOS 10.14 added SecTrustEvaluateWithError. Mac OS X 10.6 gets the
++        // evaluation it has, with its result turned into the same error.
++        let f = unsafe {
++            libc::dlsym(libc::RTLD_DEFAULT, b"SecTrustEvaluateWithError\0".as_ptr().cast())
++        };
++        if f.is_null() {
++            #[allow(deprecated)]
++            let code = match self.evaluate() {
++                Ok(res) if res.success() => return Ok(()),
++                Ok(TrustResult::DENY) => security_framework_sys::base::errSecTrustSettingDeny,
++                Ok(_) => security_framework_sys::base::errSecNotTrusted,
++                Err(err) => err.code(),
++            };
++            let error = unsafe {
++                core_foundation_sys::error::CFErrorCreate(
++                    ::std::ptr::null(),
++                    core_foundation_sys::error::kCFErrorDomainOSStatus,
++                    code as CFIndex,
++                    ::std::ptr::null(),
++                )
++            };
++            return Err(unsafe { CFError::wrap_under_create_rule(error) });
++        }
++        let f: unsafe extern "C" fn(SecTrustRef, *mut CFErrorRef) -> bool =
++            unsafe { std::mem::transmute(f) };
+         let mut error: CFErrorRef = ::std::ptr::null_mut();
+-        let result = unsafe { SecTrustEvaluateWithError(self.0, &mut error) };
++        let result = unsafe { f(self.0, &mut error) };
+         if !result {
+             assert!(!error.is_null());
+             // SAFETY: `SecTrustEvaluateWithError` expects us to release

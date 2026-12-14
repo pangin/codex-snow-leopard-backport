@@ -1,12 +1,12 @@
 {
   "schema": "codex-snow-leopard-recipe-v1",
-  "recipe_id": "latest-slf18-rust1.99.1-bc9d6e7c",
+  "recipe_id": "latest-slf18-rust1.99.1-6701795f",
   "family_id": "slf-18-3b4ffc69e815",
   "family_signature_sha256": "3b4ffc69e815b3dd3d8bc5f04edab695c6167c3c98b11fa32683d1dc1f6f3adc",
   "canary": {
-    "ref": "rust-v0.177.3",
-    "tag_object": "2fa942ab837a7506bdaba759072956717f496a9d",
-    "commit": "58a34cdec07973026e933ce8ee6d436df11d22b9"
+    "ref": "rust-v0.177.4",
+    "tag_object": "14cc20e95e9a22439fdd9a5ae1a52a6b3269263e",
+    "commit": "50c90d2e9294930c2a5ee77eb106498f1e2a096e"
   },
   "target": {
     "triple": "i686-apple-darwin",
