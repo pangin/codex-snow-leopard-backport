@@ -168,7 +168,33 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         help="digest of the current recipe registry; releases parked for review "
         "under a different registry are queued again",
     )
+    parser.add_argument(
+        "--released-refs",
+        type=Path,
+        help="file of refs this repository has already published, one per line; "
+        "they are not built again",
+    )
+    parser.add_argument(
+        "--upstream-release-refs",
+        type=Path,
+        help="file of refs upstream has published as final releases, one per "
+        "line; a pending tag not in it waits until it is",
+    )
     return parser.parse_args(argv)
+
+
+def read_ref_list(path: Path | None) -> set[str] | None:
+    if path is None:
+        return None
+    refs = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        ref = line.strip()
+        if not ref:
+            continue
+        if not valid_ref(ref):
+            raise InventoryError(f"{path}: not a release ref: {ref!r}")
+        refs.add(ref)
+    return refs
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -298,8 +324,25 @@ def main(argv: list[str] | None = None) -> int:
             ),
             key=version_key,
         )
-        build_refs = [requested] if requested else pending_refs[: args.max_build_refs]
-        deferred_refs = [ref for ref in pending_refs if ref not in set(build_refs)]
+        # A pending release that this repository already published (built by a
+        # batch on the build host, say) is not built again, and a final tag
+        # that upstream has not published as a release yet waits for it.
+        # Both stay pending, so they are looked at again on every run; a
+        # release named as the target is built regardless.
+        released = read_ref_list(args.released_refs) or set()
+        upstream_final = read_ref_list(args.upstream_release_refs)
+        already_released_refs = [ref for ref in pending_refs if ref in released]
+        awaiting_upstream_refs = [
+            ref
+            for ref in pending_refs
+            if upstream_final is not None
+            and ref not in upstream_final
+            and ref not in released
+        ]
+        skipped = set(already_released_refs) | set(awaiting_upstream_refs)
+        buildable_refs = [ref for ref in pending_refs if ref not in skipped]
+        build_refs = [requested] if requested else buildable_refs[: args.max_build_refs]
+        deferred_refs = [ref for ref in buildable_refs if ref not in set(build_refs)]
         build_matrix = {
             "include": [
                 {
@@ -341,6 +384,8 @@ def main(argv: list[str] | None = None) -> int:
             "pending_refs": pending_refs,
             "review_refs": review_refs,
             "deferred_refs": deferred_refs,
+            "already_released_refs": already_released_refs,
+            "awaiting_upstream_refs": awaiting_upstream_refs,
             "build_refs": build_refs,
             "build_matrix": build_matrix,
             "selected_ref": selected_ref,
@@ -374,6 +419,8 @@ def main(argv: list[str] | None = None) -> int:
             "pending_count": str(len(pending_refs)),
             "review_count": str(len(review_refs)),
             "deferred_count": str(len(deferred_refs)),
+            "already_released_count": str(len(already_released_refs)),
+            "awaiting_upstream_count": str(len(awaiting_upstream_refs)),
             "build_matrix": json.dumps(build_matrix, separators=(",", ":")),
         }
         if args.github_output:

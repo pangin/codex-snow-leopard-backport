@@ -486,6 +486,58 @@ class ReleaseAutomationTests(unittest.TestCase):
         )
         self.assertEqual(report["unqueued_refs"], [])
 
+    def test_released_and_not_yet_upstream_releases_are_not_built(self) -> None:
+        first = self.inventory("first.tsv", [("rust-v0.170.0", "1" * 40, "2" * 40)])
+        process, _, observed, state = self.run_compare(first)
+        self.assertEqual(process.returncode, 0, process.stderr)
+        second = self.inventory(
+            "second.tsv",
+            [
+                ("rust-v0.170.0", "1" * 40, "2" * 40),
+                ("rust-v0.171.0", "3" * 40, "4" * 40),
+                ("rust-v0.172.0", "5" * 40, "6" * 40),
+                ("rust-v0.172.1", "7" * 40, "8" * 40),
+            ],
+        )
+        released = self.root / "released.txt"
+        released.write_text("rust-v0.171.0\n", encoding="utf-8")
+        upstream = self.root / "upstream.txt"
+        upstream.write_text("rust-v0.171.0\nrust-v0.172.0\n", encoding="utf-8")
+        skip_args = ("--released-refs", str(released), "--upstream-release-refs", str(upstream))
+        process, report, observed_next, state_next = self.run_compare(
+            second, observed, state, *skip_args
+        )
+        self.assertEqual(process.returncode, 0, process.stderr)
+        assert report is not None
+        self.assertEqual(report["build_refs"], ["rust-v0.172.0"])
+        self.assertEqual(report["already_released_refs"], ["rust-v0.171.0"])
+        self.assertEqual(report["awaiting_upstream_refs"], ["rust-v0.172.1"])
+        self.assertEqual(report["deferred_refs"], [])
+        # Both stay pending, so a later run looks at them again.
+        self.assertEqual(self.status_map(state_next)["rust-v0.172.1"], "pending")
+
+        # Once upstream publishes it, it is built.
+        upstream.write_text("rust-v0.171.0\nrust-v0.172.0\nrust-v0.172.1\n", encoding="utf-8")
+        process, report, _, _ = self.run_compare(second, observed_next, state_next, *skip_args)
+        self.assertEqual(process.returncode, 0, process.stderr)
+        assert report is not None
+        self.assertEqual(report["build_refs"], ["rust-v0.172.0", "rust-v0.172.1"])
+
+        # A release named as the target is built even if it was published.
+        process, report, _, _ = self.run_compare(
+            second, observed_next, state_next, *skip_args, "--requested-ref", "rust-v0.171.0"
+        )
+        self.assertEqual(process.returncode, 0, process.stderr)
+        assert report is not None
+        self.assertEqual(report["build_refs"], ["rust-v0.171.0"])
+
+        bad = self.root / "bad.txt"
+        bad.write_text("not a ref\n", encoding="utf-8")
+        process, _, _, _ = self.run_compare(
+            second, observed_next, state_next, "--released-refs", str(bad)
+        )
+        self.assertEqual(process.returncode, 2)
+
     def test_tag_object_rewrite_is_rejected_even_when_commit_is_unchanged(self) -> None:
         previous = self.inventory(
             "previous.tsv", [("rust-v0.1.0", "a" * 40, "c" * 40)]

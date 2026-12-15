@@ -116,6 +116,28 @@ jobs:
             --repo-dir _automation/upstream \
             --output-dir _automation/current
 
+      - name: List the releases published here and upstream
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          UPSTREAM_GITHUB_REPO: openai/codex
+        run: |
+          set -euo pipefail
+          mkdir -p _automation/releases
+          # Every release of this repository, prereleases included: a
+          # version published here (by a build-host batch, say) is not built
+          # again.
+          gh api --paginate "repos/${GH_REPO}/releases?per_page=100" \
+            --jq '.[].tag_name' > _automation/releases/released.txt
+          # Upstream's final releases: a final tag waits until upstream
+          # publishes it as a release.
+          gh api --paginate "repos/${UPSTREAM_GITHUB_REPO}/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' \
+            | grep -E '^rust-v[0-9]+\.[0-9]+\.[0-9]+$' > _automation/releases/upstream.txt || true
+          [[ -s _automation/releases/upstream.txt ]] || { echo "no upstream final releases listed" >&2; exit 1; }
+          echo "published here: $(wc -l < _automation/releases/released.txt), upstream finals: $(wc -l < _automation/releases/upstream.txt)"
+
       - name: Compare immutable identities and queue incomplete releases
         id: compare
         shell: bash
@@ -148,6 +170,8 @@ jobs:
             # any tag can still be built by naming it as target_ref.
             --queue-policy "${CONFIGURED_QUEUE_POLICY:-stable}"
             --recipe-registry-sha256 "$registry_sha256"
+            --released-refs _automation/releases/released.txt
+            --upstream-release-refs _automation/releases/upstream.txt
           )
           if [[ -f _automation/previous/inventory.tsv ]]; then
             args+=(--previous _automation/previous/inventory.tsv)
@@ -334,6 +358,8 @@ jobs:
               print(f"- Parked for recipe review: {len(report['review_refs'])}")
               print(f"- Queued before recipe routing: {len(report['build_refs'])}")
               print(f"- Deferred to a later run: {len(report['deferred_refs'])}")
+              print(f"- Already released here: {len(report.get('already_released_refs', []))}")
+              print(f"- Waiting for upstream to publish the release: {len(report.get('awaiting_upstream_refs', []))}")
               print(f"- Dry run: {report['dry_run']}")
               print(f"- Immutable identities accepted: {report['accepted']}")
           routes = Path("_automation/routes/routes.json")
@@ -476,6 +502,99 @@ jobs:
         run: |
           set -euo pipefail
           scripts/automation/clean-backport-work.sh "$RELEASE_REF" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+
+  publish:
+    name: Publish ${{ matrix.ref }} as a prerelease awaiting the device checks
+    needs: [detect, backport]
+    if: >-
+      always() &&
+      needs.detect.result == 'success' &&
+      needs.backport.result != 'skipped' &&
+      needs.detect.outputs.ready_count != '' &&
+      needs.detect.outputs.ready_count != '0' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: codex-snow-leopard-publish
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.detect.outputs.build_matrix) }}
+    steps:
+      - name: Check out trusted publishing code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Fetch the build receipt and the built binary
+        id: fetch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ARTIFACT_KEY: ${{ matrix.artifact_key }}
+          RELEASE_REF: ${{ matrix.ref }}
+        run: |
+          set -euo pipefail
+          suffix="${ARTIFACT_KEY}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p _publish/receipt _publish/build
+          # Only a build that succeeded has a receipt; any other is not published.
+          if ! gh run download "$GITHUB_RUN_ID" --repo "$GH_REPO" \
+              --name "codex-release-receipt-build-$suffix" --dir _publish/receipt 2>/dev/null; then
+            echo "no successful build of this release in this run; nothing to publish"
+            echo "built=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh run download "$GITHUB_RUN_ID" --repo "$GH_REPO" \
+            --name "codex-snow-leopard-$suffix" --dir _publish/build
+          python3 - "$GITHUB_OUTPUT" <<'PY'
+          import hashlib, json, os, sys
+          from pathlib import Path
+          receipts = list(Path("_publish/receipt").rglob("*.json"))
+          if len(receipts) != 1:
+              raise SystemExit(f"expected one build receipt, found {len(receipts)}")
+          receipt = json.loads(receipts[0].read_text(encoding="utf-8"))
+          if receipt.get("ref") != os.environ["RELEASE_REF"]:
+              raise SystemExit(f"the build receipt is for {receipt.get('ref')!r}")
+          digest = receipt["binary"]["sha256"]
+          binary = None
+          for candidate in Path("_publish/build").rglob("codex"):
+              if candidate.is_file() and hashlib.sha256(candidate.read_bytes()).hexdigest() == digest:
+                  binary = candidate
+                  break
+          if binary is None:
+              raise SystemExit("no built codex matches the build receipt")
+          manifest = binary.with_name("MANIFEST.txt")
+          with open(sys.argv[1], "a", encoding="utf-8") as out:
+              out.write("built=true\n")
+              out.write(f"binary={binary}\n")
+              out.write(f"manifest={manifest if manifest.is_file() else ''}\n")
+          PY
+
+      - name: Check the binary against 10.6.8 and publish it as a prerelease
+        if: steps.fetch.outputs.built == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          RELEASE_REF: ${{ matrix.ref }}
+          RELEASE_COMMIT: ${{ matrix.commit }}
+          RECIPE_ID: ${{ matrix.recipe_id }}
+          BINARY: ${{ steps.fetch.outputs.binary }}
+          BUILD_NOTES: ${{ steps.fetch.outputs.manifest }}
+        run: |
+          set -euo pipefail
+          OUT_DIR=_publish/out scripts/automation/publish-prerelease.sh \
+            "$RELEASE_REF" "$BINARY" "$RELEASE_COMMIT" "$RECIPE_ID" "$BUILD_NOTES" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
 
   finalize:
     name: Persist observed, built, and physically completed release state
